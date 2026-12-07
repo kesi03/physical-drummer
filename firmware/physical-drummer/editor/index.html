@@ -686,7 +686,7 @@
      GM (GM map, pad programs only) · Effects (Voice/Body/Space/Keys/Tone). */
   const editorTab = { name: 'presets' };
   function refreshTabVisibility() {
-    document.querySelectorAll('[data-tab]').forEach((s) => {
+    document.querySelectorAll('section[data-tab]').forEach((s) => {
       const t = s.getAttribute('data-tab');
       let show = (t === editorTab.name);
       if (s.id === 'gm-panel') show = show && IS_PAD(state.program);
