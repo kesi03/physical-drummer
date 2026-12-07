@@ -344,7 +344,11 @@ kit name. **IMPORT PASTE** loads a copied design back; designs are kept in the b
 between sessions where storage is available.
 
 How it works: extra parameters at the end of the parameter list (group `DESIGNER`)
-replace one pad of the pad layout (notes 84–99) with the designed instrument:
+replace one pad of the pad layout (notes 84-99) with the designed instrument.
+In the standard (generic) editor the discrete choices — program, pad,
+instrument type, geometry material/shape and cymbal profile/alloy — are
+dropdowns showing their real names; the continuous physical values (sizes,
+tensions, levels…) stay knobs/sliders, as they should:
 `dz_commit`, `dz_prog`, `dz_pad`, `dz_kind`, `dz_freq`, `dz_p1`, `dz_p2`, `dz_pan`,
 `dz_level`, the geometry set (`dz_w`, `dz_h`, `dz_d`, `dz_wall`, `dz_tension`,
 `dz_damp`, `dz_strike`, `dz_wires`, `dz_material`, `dz_shape`) and the physical-cymbal

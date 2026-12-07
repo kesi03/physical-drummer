@@ -55,6 +55,39 @@ enum
 #define PV(id, name, mn, mx, df, unit) { id, name, mn, mx, df, unit, 0, 0 }
 #define PE(id, name, mn, mx, df, unit, steps, choices) { id, name, mn, mx, df, unit, steps, choices }
 
+/* Real choice labels for the discrete Designer parameters, so the
+   standard (generic) editor shows combos with names instead of faders
+   over raw numbers (steps > 1 makes the host render a dropdown, see
+   vibe_editor_control in vibe_on_init). Values must match the enums:
+   PDKind, PDMaterial, PDShape, PDCymProfile, PDCymMaterial. */
+static const char *const PD_PAD_CHOICES[16] =
+{
+    "Pad 1", "Pad 2", "Pad 3", "Pad 4", "Pad 5", "Pad 6", "Pad 7", "Pad 8",
+    "Pad 9", "Pad 10", "Pad 11", "Pad 12", "Pad 13", "Pad 14", "Pad 15", "Pad 16"
+};
+static const char *const PD_KIND_CHOICES[18] =
+{
+    "Factory", "Kick", "Snare", "Clap", "Hi-hat closed", "Hi-hat open", "Cymbal",
+    "Drum skin", "Wood", "Metal / bar", "Shaker", "Bar", "Membrane drum",
+    "Guiro", "Whistle", "Cuica", "Geometry drum", "Physical cymbal"
+};
+static const char *const PD_GEO_MATERIAL_CHOICES[8] =
+{
+    "Maple", "Birch", "Mahogany", "Oak", "Steel", "Brass", "Aluminium", "Acrylic"
+};
+static const char *const PD_SHAPE_CHOICES[5] =
+{
+    "Cylinder", "Box", "Bell", "Bar", "Tube"
+};
+static const char *const PD_CYM_PROFILE_CHOICES[6] =
+{
+    "Hi-hat closed", "Hi-hat open", "Crash", "Ride", "Splash", "China"
+};
+static const char *const PD_CYM_MATERIAL_CHOICES[4] =
+{
+    "B20 bronze", "B8 bronze", "Brass", "Nickel silver"
+};
+
 static const vibe_param PARAMS[P_COUNT] =
 {
     PE("program",    "Preset",     0, PD_PRESET_COUNT - 1, 0, "", PD_PRESET_COUNT, PD_PROGRAM_NAMES),
@@ -72,10 +105,12 @@ static const vibe_param PARAMS[P_COUNT] =
     PV("width",      "Width",      0, 1, 0.8f, ""),
     PV("octave",     "Octave",     -2, 2, 0, "oct"),
     PV("transpose",  "Transpose",  -12, 12, 0, "st"),
-    /* Drum Designer: driven by the Editor page, see editor/index.html */
-    PV("dz_prog",    "Designer Prog", 0, 16, 0, ""),
-    PV("dz_pad",     "Designer Pad",  0, 15, 0, ""),
-    PV("dz_kind",    "Designer Type", 0, 31, 12, ""),
+    /* Drum Designer: driven by the Editor page, see editor/index.html.
+       Discrete choices are PE (dropdowns with real names in the standard
+       editor); continuous values stay PV (knobs/sliders). */
+    PE("dz_prog",    "Designer Prog", 0, PD_PRESET_COUNT - 1, 0, "", PD_PRESET_COUNT, PD_PROGRAM_NAMES),
+    PE("dz_pad",     "Designer Pad",  0, 15, 0, "", 16, PD_PAD_CHOICES),
+    PE("dz_kind",    "Designer Type", 0, 17, 12, "", 18, PD_KIND_CHOICES),
     PV("dz_freq",    "Designer Hz",   20, 12000, 440, "Hz"),
     PV("dz_p1",      "Designer P1",   0, 24, 0.5f, ""),
     PV("dz_p2",      "Designer P2",   0, 24, 0, ""),
@@ -90,12 +125,12 @@ static const vibe_param PARAMS[P_COUNT] =
     PV("dz_tension", "Geo Tension",   0, 1, 0.5f, ""),
     PV("dz_damp",    "Geo Damping",   0, 1, 0.5f, ""),
     PV("dz_strike",  "Geo Strike",    0, 1, 0.5f, ""),
-    PV("dz_material","Geo Material",  0, 7, 0, ""),
-    PV("dz_shape",   "Geo Shape",     0, 4, 0, ""),
+    PE("dz_material","Geo Material",  0, 7, 0, "", 8, PD_GEO_MATERIAL_CHOICES),
+    PE("dz_shape",   "Geo Shape",     0, 4, 0, "", 5, PD_SHAPE_CHOICES),
     PV("dz_wires",   "Geo Wires",     0, 1, 0, ""),
     /* physical cymbal (kind 17): profile / alloy, cm, mm, 0..1 */
-    PV("dz_cym_profile",  "Cym Profile",   0, 5, 2, ""),
-    PV("dz_cym_material", "Cym Material",  0, 3, 0, ""),
+    PE("dz_cym_profile",  "Cym Profile",   0, 5, 2, "", 6, PD_CYM_PROFILE_CHOICES),
+    PE("dz_cym_material", "Cym Material",  0, 3, 0, "", 4, PD_CYM_MATERIAL_CHOICES),
     PV("dz_cym_diam",     "Cym Diameter",  10, 80, 42, "cm"),
     PV("dz_cym_thick",    "Cym Thickness", 0.3f, 4, 1.2f, "mm"),
     PV("dz_cym_bell",     "Cym Bell",      0, 1, 0.5f, ""),
