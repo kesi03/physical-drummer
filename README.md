@@ -59,6 +59,24 @@ The display has six pages. **PRESETS** is the start page.
 - The DATA / ENC B rings show position within the category (or the category
   itself at the top level).
 
+### PADS (pad designer)
+
+The seventh page (after OUTPUT; reach it with **ENC A** / **F1** cycling or by
+tapping its tab — there is no K key for it) edits the loaded patch's pads on
+the device itself. Pressing a pad still plays it, and also selects it for
+editing. Two views, switched with **F2 / F4** (or LEFT/RIGHT, PREV/NEXT):
+
+- **Instrument** — Pad (which pad), Instrument (type, shown by real name),
+  Freq, Ensemble.
+- **Tweak** — P1, P2, Pan, Level (what P1/P2 mean depends on the instrument
+  type, as in the Editor's Drum Designer).
+
+Turn an encoder (or DATA/FOCUS) to change a value; edits apply automatically
+when you select another pad, load/save/export, or leave the page — then
+**F6** saves them into the patch as usual. Geometry and physical‑cymbal
+values set in the Editor are synced through and preserved by device edits;
+their detailed controls stay in the Editor.
+
 ### VOICE, BODY, SPACE, KEYS, OUTPUT
 
 Four value cards per page, one per encoder:
@@ -209,7 +227,8 @@ its base program with the original preset, and without this the Editor kept
 presenting the factory preset's pads.
 
 Device pads always play the loaded patch's pads, on every page including
-PRESETS — they are never used for browsing. Selecting a program in the Editor
+PRESETS — they are never used for browsing (on the PADS page a press also
+selects that pad for editing). Selecting a program in the Editor
 loads that factory patch, then re-sends the Editor's stored pad designs for
 it, as before — Save to keep them in a patch of your own.
 

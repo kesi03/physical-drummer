@@ -109,13 +109,13 @@ static const vibe_param PARAMS[P_COUNT] =
        Discrete choices are PE (dropdowns with real names in the standard
        editor); continuous values stay PV (knobs/sliders). */
     PE("dz_prog",    "Designer Prog", 0, PD_PRESET_COUNT - 1, 0, "", PD_PRESET_COUNT, PD_PROGRAM_NAMES),
-    PE("dz_pad",     "Designer Pad",  0, 15, 0, "", 16, PD_PAD_CHOICES),
-    PE("dz_kind",    "Designer Type", 0, 17, 12, "", 18, PD_KIND_CHOICES),
-    PV("dz_freq",    "Designer Hz",   20, 12000, 440, "Hz"),
-    PV("dz_p1",      "Designer P1",   0, 24, 0.5f, ""),
-    PV("dz_p2",      "Designer P2",   0, 24, 0, ""),
-    PV("dz_pan",     "Designer Pan",  -1, 1, 0, ""),
-    PV("dz_level",   "Designer Level", 0.05f, 2, 1, ""),
+    PE("dz_pad",     "Pad",  0, 15, 0, "", 16, PD_PAD_CHOICES),
+    PE("dz_kind",    "Instrument", 0, 17, 12, "", 18, PD_KIND_CHOICES),
+    PV("dz_freq",    "Freq",   20, 12000, 440, "Hz"),
+    PV("dz_p1",      "P1",   0, 24, 0.5f, ""),
+    PV("dz_p2",      "P2",   0, 24, 0, ""),
+    PV("dz_pan",     "Pan",  -1, 1, 0, ""),
+    PV("dz_level",   "Level", 0.05f, 2, 1, ""),
     PV("dz_commit",  "Designer Commit", 0, 1000000, 0, ""),
     /* geometry drum (kind 16): cm, mm, 0..1 */
     PV("dz_w",       "Geo Width",     1, 200, 30, "cm"),
@@ -199,8 +199,8 @@ static void q_push(int note, int vel)
 }
 
 /* ---- interface state ---------------------------------------------------- */
-enum { UI_PRESETS, UI_VOICE, UI_BODY, UI_SPACE, UI_KEYS, UI_OUTPUT, UI_N };
-static const char *const PAGE_NAMES[UI_N] = { "PRESETS", "VOICE", "BODY", "SPACE", "KEYS", "OUTPUT" };
+enum { UI_PRESETS, UI_VOICE, UI_BODY, UI_SPACE, UI_KEYS, UI_OUTPUT, UI_PADS, UI_N };
+static const char *const PAGE_NAMES[UI_N] = { "PRESETS", "VOICE", "BODY", "SPACE", "KEYS", "OUTPUT", "PADS" };
 static const char *const F_LABELS[6] = { "VIEW", "PREV", "DEMO", "NEXT", "HELP", "SAVE" };
 static int ui_page, help;
 static char preset_name[48] = "Rock Kit";   /* display name of the loaded patch (factory or user) */
@@ -210,6 +210,8 @@ static int list_top;                        /* first patch (within the category)
 static char g_padNames[PD_PRESET_COUNT][PD_PATCH_SLOTS][PD_PAD_NAME_MAX];  /* custom pad titles per program */
 static int preset_category;                 /* category selected in the preset browser */
 static int preset_browse;                   /* 0 = choose category, 1 = choose patch in it */
+static int pad_view;                        /* PADS page sub-view: 0 = instrument, 1 = tweak */
+static int last_ui_page = -1;               /* for pad-edit sync/commit on page changes */
 static int patch_list_pending;              /* post the patch list to the Editor next draw */
 static int pad_list_pending;                /* post the loaded patch's pad designs likewise */
 static int file_post_pending;               /* post the export patch bytes (for Editor download) */
@@ -252,7 +254,7 @@ static char action_msg[24];
 
 static const char *const HELP[] = {
     "KEYS / MIDI", "play the kit, or the keyboard programs as pitched instruments",
-    "PADS", "play the sixteen pads of the loaded patch (every page)",
+    "PADS", "play pads · on the PADS page they select a pad to edit",
     "K1 - K6", "PRESETS VOICE BODY SPACE KEYS OUTPUT",
     "ENC 1 - 4", "the four values on the open page",
     "ENC A / B", "change page / step through patches in the category",
@@ -296,6 +298,14 @@ static void action_set(const char *s)
 
 static int page_param(int page, int slot)
 {
+    if (page == UI_PADS) {
+        static const int pids[2][4] = {
+            { P_DZ_PAD, P_DZ_KIND, P_DZ_FREQ, P_DZ_ENS },
+            { P_DZ_P1, P_DZ_P2, P_DZ_PAN, P_DZ_LEVEL }
+        };
+        if (slot < 0 || slot > 3) return P_PROGRAM;
+        return pids[pad_view][slot];
+    }
     static const int ids[UI_N][4] = {
         { P_PROGRAM, P_TUNE, P_HUMANIZE, P_WIDTH },
         { P_BRIGHTNESS, P_DECAY, P_HARDNESS, P_METALLIC },
@@ -347,6 +357,8 @@ static int program_slot(void);
 static void apply_design(void);
 static void patch_load_index(int index);
 static void patch_mark_dirty(void);
+static void pad_edit_commit(void);
+static void pad_edit_sync(void);
 
 static void preset_name_set(const char *s)
 {
@@ -366,7 +378,7 @@ static int dz_is_staging(int id)
 
 static void set_param(int id, float v)
 {
-    int old, changed;
+    int old, changed, padSyncAfter = 0;
     if (id < 0 || id >= P_COUNT) return;
     v = pd_clampf(v, PARAMS[id].min, PARAMS[id].max);
     if (PARAMS[id].steps > 1) {
@@ -378,6 +390,18 @@ static void set_param(int id, float v)
     if (!applying && id == P_PROGRAM) {
         patch_load_index((int)(v + 0.5f));
         return;
+    }
+    /* On the PADS page, changing the pad commits the previous pad's edits
+       first, then (below) syncs the staging from the new pad. */
+    if (!applying && id == P_DZ_PAD && ui_page == UI_PADS) {
+        int np = (int)(v + 0.5f);
+        int op = (int)(q1000(aget(&g_params[P_DZ_PAD])) + 0.5f);
+        if (np < 0) np = 0;
+        if (np > 15) np = 15;
+        if (np != op) {
+            pad_edit_commit();
+            padSyncAfter = 1;
+        }
     }
     old = aget(&g_params[id]);
     changed = scaled(v) != old;
@@ -393,6 +417,8 @@ static void set_param(int id, float v)
         patch_mark_dirty();
     if (id == P_PROGRAM)
         status_pending = 1;
+    if (padSyncAfter)
+        pad_edit_sync();
 }
 
 static void nudge(int id, float d)
@@ -442,6 +468,20 @@ static void step_program(int d)
     patch_load_index(patch_index_in_category(cat, nth));
 }
 
+/* Prev/next controls: on the PADS page they switch the edit sub-view,
+   elsewhere they browse categories/patches as before. */
+static void prev_next(int d)
+{
+    if (ui_page == UI_PADS) {
+        pad_view ^= 1;
+        action_set(pad_view ? "PAD TWEAK" : "PAD INSTRUMENT");
+        status_pending = 1;
+        return;
+    }
+    if (ui_page == UI_PRESETS && !preset_browse) browse_category(d);
+    else step_program(d);
+}
+
 /* Drum Designer: the Editor writes the dz_* values for one pad, then bumps dz_commit.
    This runs in the control flow, in event order, so a burst of commits is never lost. */
 static void apply_design(void)
@@ -471,6 +511,127 @@ static void apply_design(void)
                                 q1000(aget(&g_params[P_DZ_P1])), q1000(aget(&g_params[P_DZ_P2])),
                                 q1000(aget(&g_params[P_DZ_PAN])), q1000(aget(&g_params[P_DZ_LEVEL])));
     patch_mark_dirty();
+}
+
+/* ---- device pad designer (PADS page) --------------------------------------
+ * The dz_* staging parameters are the editing surface: sync loads them from
+ * the selected pad's current design (or its factory instrument), edits
+ * change only staging, and commit (dz_commit) applies them to the engine
+ * slot. Committing happens when the pad changes, when leaving the page,
+ * and before a patch load/save/export captures the slots - so device edits
+ * are never silently lost, and geometry/cymbal values set in the Editor
+ * survive device edits (they are synced into staging, not defaulted). */
+static int dz_commit_counter;
+
+static int pad_edit_is_dirty(void)
+{
+    int prog = (int)(q1000(aget(&g_params[P_DZ_PROG])) + 0.5f);
+    int pad = (int)(q1000(aget(&g_params[P_DZ_PAD])) + 0.5f);
+    PDDesignSlot ds;
+    int designed, kind;
+    float freq, p1, p2, pan, gain, ens;
+    if (prog < 0 || prog >= PD_PRESET_COUNT || pad < 0 || pad > 15) return 0;
+    designed = physical_drummer_design_get(prog, pad, &ds);
+    if (designed) {
+        kind = ds.kind; freq = ds.freq; p1 = ds.p1; p2 = ds.p2; pan = ds.pan; gain = ds.gain; ens = ds.ens;
+    } else {
+        int tmp = -1;
+        const PDInstr *eff = instrument_for(prog, PD_PAD_NOTE_BASE + pad, &tmp);
+        if (!eff) return 0;
+        kind = eff->kind; freq = eff->freq; p1 = eff->p1; p2 = eff->p2; pan = eff->pan;
+        gain = eff->gain > 0.0f ? eff->gain : 1.0f; ens = 0.0f;
+    }
+    if ((int)(q1000(aget(&g_params[P_DZ_KIND])) + 0.5f) != kind) return 1;
+    if (aget(&g_params[P_DZ_FREQ]) != scaled(freq)) return 1;
+    if (aget(&g_params[P_DZ_P1]) != scaled(p1)) return 1;
+    if (aget(&g_params[P_DZ_P2]) != scaled(p2)) return 1;
+    if (aget(&g_params[P_DZ_PAN]) != scaled(pan)) return 1;
+    if (aget(&g_params[P_DZ_LEVEL]) != scaled(gain)) return 1;
+    if (aget(&g_params[P_DZ_ENS]) != scaled(ens)) return 1;
+    if (kind == K_GEOM && designed) {
+        if (aget(&g_params[P_DZ_W]) != scaled(ds.geo.width)) return 1;
+        if (aget(&g_params[P_DZ_H]) != scaled(ds.geo.height)) return 1;
+        if (aget(&g_params[P_DZ_D]) != scaled(ds.geo.depth)) return 1;
+        if (aget(&g_params[P_DZ_WALL]) != scaled(ds.geo.wallThickness)) return 1;
+        if (aget(&g_params[P_DZ_TENSION]) != scaled(ds.geo.tension)) return 1;
+        if (aget(&g_params[P_DZ_DAMP]) != scaled(ds.geo.damping)) return 1;
+        if (aget(&g_params[P_DZ_STRIKE]) != scaled(ds.geo.strikePos)) return 1;
+        if (aget(&g_params[P_DZ_WIRES]) != scaled(ds.geo.wires)) return 1;
+        if ((int)(q1000(aget(&g_params[P_DZ_MATERIAL])) + 0.5f) != (int)ds.geo.material) return 1;
+        if ((int)(q1000(aget(&g_params[P_DZ_SHAPE])) + 0.5f) != (int)ds.geo.shape) return 1;
+    }
+    if (kind == K_GEOM_CYM && designed) {
+        if ((int)(q1000(aget(&g_params[P_DZ_CYM_PROFILE])) + 0.5f) != ds.cym.profile) return 1;
+        if ((int)(q1000(aget(&g_params[P_DZ_CYM_MATERIAL])) + 0.5f) != ds.cym.material) return 1;
+        if (aget(&g_params[P_DZ_CYM_DIAM]) != scaled(ds.cym.diameter)) return 1;
+        if (aget(&g_params[P_DZ_CYM_THICK]) != scaled(ds.cym.thickness)) return 1;
+        if (aget(&g_params[P_DZ_CYM_BELL]) != scaled(ds.cym.bell)) return 1;
+        if (aget(&g_params[P_DZ_CYM_WASH]) != scaled(ds.cym.wash)) return 1;
+        if (aget(&g_params[P_DZ_CYM_STRIKE]) != scaled(ds.cym.strike)) return 1;
+    }
+    return 0;
+}
+
+static void pad_edit_commit(void)
+{
+    if (!patch_ready) return;
+    if (!pad_edit_is_dirty()) return;
+    dz_commit_counter = (dz_commit_counter % 999999) + 1;
+    set_param(P_DZ_COMMIT, (float)dz_commit_counter);
+}
+
+static void pad_edit_sync(void)
+{
+    int prog = program_slot();
+    int pad = (int)(q1000(aget(&g_params[P_DZ_PAD])) + 0.5f);
+    PDDesignSlot ds;
+    int designed, tmp;
+    const PDInstr *eff;
+    if (pad < 0) pad = 0;
+    if (pad > 15) pad = 15;
+    designed = physical_drummer_design_get(prog, pad, &ds);
+    eff = instrument_for(prog, PD_PAD_NOTE_BASE + pad, &tmp);
+    applying = 1;
+    set_param(P_DZ_PROG, (float)prog);
+    set_param(P_DZ_PAD, (float)pad);
+    if (designed) {
+        set_param(P_DZ_KIND, (float)ds.kind);
+        set_param(P_DZ_FREQ, ds.freq);
+        set_param(P_DZ_P1, ds.p1);
+        set_param(P_DZ_P2, ds.p2);
+        set_param(P_DZ_PAN, ds.pan);
+        set_param(P_DZ_LEVEL, ds.gain);
+        set_param(P_DZ_ENS, ds.ens);
+        if (ds.kind == K_GEOM) {
+            set_param(P_DZ_W, ds.geo.width);
+            set_param(P_DZ_H, ds.geo.height);
+            set_param(P_DZ_D, ds.geo.depth);
+            set_param(P_DZ_WALL, ds.geo.wallThickness);
+            set_param(P_DZ_TENSION, ds.geo.tension);
+            set_param(P_DZ_DAMP, ds.geo.damping);
+            set_param(P_DZ_STRIKE, ds.geo.strikePos);
+            set_param(P_DZ_WIRES, ds.geo.wires);
+            set_param(P_DZ_MATERIAL, (float)ds.geo.material);
+            set_param(P_DZ_SHAPE, (float)ds.geo.shape);
+        } else if (ds.kind == K_GEOM_CYM) {
+            set_param(P_DZ_CYM_PROFILE, (float)ds.cym.profile);
+            set_param(P_DZ_CYM_MATERIAL, (float)ds.cym.material);
+            set_param(P_DZ_CYM_DIAM, ds.cym.diameter);
+            set_param(P_DZ_CYM_THICK, ds.cym.thickness);
+            set_param(P_DZ_CYM_BELL, ds.cym.bell);
+            set_param(P_DZ_CYM_WASH, ds.cym.wash);
+            set_param(P_DZ_CYM_STRIKE, ds.cym.strike);
+        }
+    } else if (eff) {
+        set_param(P_DZ_KIND, (float)eff->kind);
+        set_param(P_DZ_FREQ, eff->freq);
+        set_param(P_DZ_P1, eff->p1);
+        set_param(P_DZ_P2, eff->p2);
+        set_param(P_DZ_PAN, eff->pan);
+        set_param(P_DZ_LEVEL, eff->gain > 0.0f ? eff->gain : 1.0f);
+        set_param(P_DZ_ENS, 0.0f);
+    }
+    applying = 0;
 }
 
 /* ---- legacy working-state autosave ---------------------------------------
@@ -660,6 +821,7 @@ static void patch_load_index(int index)
 {
     PDPatch p;
     if (index < 0 || index >= patch_count()) return;
+    if (ui_page == UI_PADS) pad_edit_commit();   /* apply pending pad edits to the old patch first */
     if (patch_read(index, &p) != 0) {
         if (index != 0) patch_load_index(0);      /* corrupt/unreadable: Rock Kit */
         return;
@@ -670,6 +832,7 @@ static void patch_load_index(int index)
     preset_category = patch_category_of(index);
     g_patchDirty = 0;
     list_ensure_visible(index);
+    if (ui_page == UI_PADS) pad_edit_sync();
     status_pending = 1;
     patch_list_pending = 1;
 }
@@ -763,7 +926,9 @@ static void patch_restore_last(void)
  *   "<name> Copy" user patch, which becomes current. */
 static int patch_save_current(int autosave)
 {
-    int cur = patch_current_index();
+    int cur;
+    if (ui_page == UI_PADS) pad_edit_commit();
+    cur = patch_current_index();
     if (cur >= 0 && patch_is_user(cur)) {
         int saved = 0;
         if (g_patchDirty || !autosave) {
@@ -1061,6 +1226,7 @@ static int patch_export_index(int index, int wantMedia)
 {
     PDPatch p;
     if (index < 0 || index >= patch_count()) return -1;
+    if (ui_page == UI_PADS) pad_edit_commit();
     if (index == patch_current_index() && g_patchDirty) patch_capture(&p, NULL);
     else if (patch_read(index, &p) != 0) return -1;
     return patch_export_start(&p, wantMedia);
@@ -1435,7 +1601,10 @@ static void pad_down(int pad, int velocity)
 
     if (pad < 0 || pad > 15) return;
     /* Pads always play the loaded patch's pads, on every page (the
-       preset browser is navigated with DATA/ENC/F-keys/touch rows). */
+       preset browser is navigated with DATA/ENC/F-keys/touch rows).
+       On the PADS page a pad press also selects that pad for editing
+       (committing the previous pad's edits first, via the dz_pad hook). */
+    if (ui_page == UI_PADS) set_param(P_DZ_PAD, (float)pad);
     v = velocity;
     if (v < 1) v = 100;
     if (v > 127) v = 127;
@@ -1468,14 +1637,12 @@ static void handle_button(int id)
         break;
     case VB_F2:
         help = 0;
-        if (ui_page == UI_PRESETS && !preset_browse) browse_category(-1);
-        else step_program(-1);
+        prev_next(-1);
         break;
     case VB_F3: case VB_PLAY: toggle_demo(); break;
     case VB_F4:
         help = 0;
-        if (ui_page == UI_PRESETS && !preset_browse) browse_category(1);
-        else step_program(1);
+        prev_next(1);
         break;
     case VB_F5: case VB_HOME: case VB_MENU:
         help = !help;
@@ -1498,13 +1665,11 @@ static void handle_button(int id)
         break;
     case VB_LEFT:
         help = 0;
-        if (ui_page == UI_PRESETS && !preset_browse) browse_category(-1);
-        else step_program(-1);
+        prev_next(-1);
         break;
     case VB_RIGHT:
         help = 0;
-        if (ui_page == UI_PRESETS && !preset_browse) browse_category(1);
-        else step_program(1);
+        prev_next(1);
         break;
     case VB_REC: stop_demo(); q_push(0, -1); action_set("PANIC"); break;
     case VB_STOP: stop_demo(); q_push(0, -1); action_set("STOP"); break;
@@ -1738,8 +1903,8 @@ void vibe_on_event(const vibe_event *e)
         else if (id == 900) toggle_demo();
         else if (id == 901) { stop_demo(); q_push(0, -1); action_set("PANIC"); }
         else if (id == 902) patch_save_current(0);
-        else if (id == 903) step_program(-1);
-        else if (id == 904) step_program(1);
+        else if (id == 903) prev_next(-1);
+        else if (id == 904) prev_next(1);
         else if (id == 905) patch_duplicate_index(patch_current_index());
         else if (id == 906) patch_delete_index(patch_current_index());
         else if (id == 907) patch_export_index(patch_current_index(), 1);
@@ -1789,7 +1954,7 @@ void vibe_on_event(const vibe_event *e)
         x = VIBE_TOUCH_X(e);
         y = VIBE_TOUCH_Y(e);
         if (y >= 40 && y < 68) {
-            int t = x / 80;
+            int t = (x * UI_N) / 480;
             if (t >= 0 && t < UI_N) {
                 ui_page = t;
                 help = 0;
@@ -1824,8 +1989,8 @@ void vibe_on_event(const vibe_event *e)
             if (x < 92) toggle_demo();
             else if (x < 182) { stop_demo(); q_push(0, -1); action_set("PANIC"); }
             else if (x < 272) patch_save_current(0);
-            else if (x < 366) step_program(-1);
-            else step_program(1);
+            else if (x < 366) prev_next(-1);
+            else prev_next(1);
             return;
         }
         return;
@@ -1964,7 +2129,7 @@ void vibe_on_audio(const float *in, float *outL, float *outR, int frames)
 #define C_RED    0xE06A6Au
 
 static const uint32_t TAB_COLOR[UI_N] = {
-    C_GOLD, C_ICE, C_GREEN, 0xB79CF0u, 0xE8A13Au, 0xC9C0D4u
+    C_GOLD, C_ICE, C_GREEN, 0xB79CF0u, 0xE8A13Au, 0xC9C0D4u, 0xFF9E64u
 };
 
 static void draw_bar(int x, int y, int w, int h, int id, uint32_t color)
@@ -2144,6 +2309,13 @@ void vibe_on_draw(uint16_t *fb)
     char val[4][24], line[80];
 
     media_step();
+    /* Pad designer: entering the PADS page syncs the staging from the
+       selected pad; leaving it commits any edits (see pad_edit_*). */
+    if (last_ui_page != ui_page) {
+        if (last_ui_page == UI_PADS) pad_edit_commit();
+        if (ui_page == UI_PADS) pad_edit_sync();
+        last_ui_page = ui_page;
+    }
     if (status_pending) {
         int n = 0;
         status[0] = 0;
@@ -2332,10 +2504,11 @@ void vibe_on_draw(uint16_t *fb)
     }
 
     for (i = 0; i < UI_N; i++) {
-        int x = i * 80;
+        int tw = 480 / UI_N;
+        int x = i * tw;
         int on = i == ui_page;
-        vg_round(x + 1, 42, 76, 26, 4, on ? TAB_COLOR[i] : C_PANEL);
-        vg_text(PAGE_NAMES[i], x + 39, 47, VG_SMALL, on ? C_BG : C_MUTED, VG_CENTER);
+        vg_round(x + 1, 42, tw - 2, 26, 4, on ? TAB_COLOR[i] : C_PANEL);
+        vg_text(PAGE_NAMES[i], x + tw / 2, 47, VG_SMALL, on ? C_BG : C_MUTED, VG_CENTER);
     }
 
     if (ui_page == UI_PRESETS) {

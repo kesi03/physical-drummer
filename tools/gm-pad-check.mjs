@@ -174,6 +174,22 @@ pump(20);
 check(posts.some((s) => s.startsWith('physical-drummer-pads|') && s.includes(':My Snare:')),
   'pad title survives save + reload (firmware pads post)');
 
+// Device PADS page: F1 x6 to the PADS page, change pad 0 to a snare via the
+// designer staging, RETURN (auto-commit on leave), then SAVE overwrites user_001.
+for (let i = 0; i < 6; i++) event(3, 0, 1, 0);
+pump(6);
+event(10, 16, 0, 0);    // dz_pad = 0 (staging was left on pad 2 by the ensemble test)
+event(10, 17, 0, 2);    // dz_kind = snare
+event(10, 18, 0, 190);  // dz_freq = 190
+event(3, 16, 1, 0);     // RETURN -> PRESETS (draw commits the pad edit)
+sendEditor([0x62]);
+pump(4);
+{
+  const pd5 = files.get('patches/user_001.pd');
+  check(pd5 && pd5[132] === 2 && Math.abs(pd5.readFloatLE(136) - 190) < 0.01,
+    `device PADS edit committed on leave + saved (slot0 kind ${pd5 ? pd5[132] : '?'})`);
+}
+
 // Save As with an explicit name + Percussion category: [0x63, 1, ...name]
 posts.length = 0;
 sendEditor([0x63, 1, ...Buffer.from('Cat Test')]);
