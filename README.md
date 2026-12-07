@@ -314,11 +314,14 @@ The Editor uses the firmware's parameter ids (`program`, `brightness`, `decay`,
 `hardness`, `metallic`, `body`, `body_q`, `humanize`, `tune`, `reverb`, `space`,
 `width`, `octave`, `transpose`, `master`), so DAW automation and the page stay in step.
 
-It has the 17-program picker, the patch library (current patch, SAVE / SAVE AS,
-and per-patch LOAD / RENAME / DUPLICATE / DELETE for your user patches), a
-16-pad grid or a 25-key keyboard that follows the
-program, PROGRAM DEFAULTS (the `PD_DEFAULTS` table), and a tone preview drawn from the
-modal tables. Computer keys play the pads and keys.
+The page is organised into top tabs: **Presets** (the 17-program picker in its
+three categories, plus the patch library: current patch, SAVE / SAVE AS, and
+per-patch LOAD / RENAME / DUPLICATE / DELETE / EXPORT JSON for your user
+patches), **Pads** (a 16-pad grid or a 25-key keyboard that follows the
+program, with the pad designers and instrument picker), **GM** (the General
+MIDI drum map; pad programs only), and **Effects** (the Voice / Body / Space /
+Keys & output sliders, PROGRAM DEFAULTS from the `PD_DEFAULTS` table, and a
+tone preview drawn from the modal tables). Computer keys play the pads and keys.
 
 It loads `vibe-editor.js` like the other editor pages; copy that file from
 `examples/example-synth/editor/` if your build does not add it. Pad and key clicks use a

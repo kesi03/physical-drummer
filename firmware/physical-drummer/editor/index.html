@@ -50,6 +50,14 @@
   button:active { transform: translateY(1px); }
   button.hot { background: var(--preset); color: #1a1305; border-color: var(--preset); font-weight: 700; }
 
+  /* top tabs: Presets | Pads | GM | Effects */
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .tabbtn {
+    flex: 1 1 auto; padding: 10px 14px; border-radius: 999px; border: 1px solid var(--edge);
+    background: var(--panel2); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--dim);
+  }
+  .tabbtn.on { background: var(--preset); color: #1a1305; border-color: var(--preset); }
+
   .panel {
     margin-top: 14px; padding: 15px 16px 17px; border: 1px solid var(--edge); border-radius: 16px;
     background: var(--panel); position: relative; overflow: hidden;
@@ -228,7 +236,14 @@
     </div>
   </header>
 
-  <section class="panel" style="--c: var(--preset)">
+  <nav class="tabs" aria-label="Editor sections">
+    <button class="tabbtn on" data-tab="presets">Presets</button>
+    <button class="tabbtn" data-tab="pads">Pads</button>
+    <button class="tabbtn" data-tab="gm">GM</button>
+    <button class="tabbtn" data-tab="effects">Effects</button>
+  </nav>
+
+  <section class="panel" style="--c: var(--preset)" data-tab="presets">
     <h2><b>01</b> Program</h2>
     <p class="hint">choose the instrument · pad programs show 16 pads · the others play as a keyboard</p>
     <div class="groups" id="groups"></div>
@@ -254,7 +269,7 @@
     </div>
   </section>
 
-  <section class="panel" id="play-panel" style="--c: var(--kit)">
+  <section class="panel" id="play-panel" style="--c: var(--kit)" data-tab="pads">
     <h2><b>02</b> <span id="play-title">Pads</span></h2>
     <p class="hint" id="play-hint"></p>
     <div class="toolbar" id="play-tools">
@@ -267,38 +282,38 @@
     <div id="play"></div>
   </section>
 
-  <section class="panel" id="gm-panel" style="--c: var(--kit)">
+  <section class="panel" id="gm-panel" style="--c: var(--kit)" data-tab="gm">
     <h2><b>GM</b> <span>General MIDI drum map</span></h2>
     <p class="hint">incoming MIDI notes 35–81 play these · click to audition</p>
     <div class="gm" id="gm"></div>
     <p class="legend" id="gm-legend"></p>
   </section>
 
-  <section class="panel" style="--c: var(--voice)">
+  <section class="panel" style="--c: var(--voice)" data-tab="effects">
     <h2><b>03</b> Voice</h2>
     <p class="hint">timbre · ring length · strike response · metal resonance</p>
     <div class="sliders" id="s-voice"></div>
   </section>
 
-  <section class="panel" style="--c: var(--body)">
+  <section class="panel" style="--c: var(--body)" data-tab="effects">
     <h2><b>04</b> Body</h2>
     <p class="hint">shell / bar resonance · randomisation · pitch offset</p>
     <div class="sliders" id="s-body"></div>
   </section>
 
-  <section class="panel" style="--c: var(--space)">
+  <section class="panel" style="--c: var(--space)" data-tab="effects">
     <h2><b>05</b> Space</h2>
     <p class="hint">room send · room size · stereo spread</p>
     <div class="sliders" id="s-space"></div>
   </section>
 
-  <section class="panel" style="--c: var(--system)">
+  <section class="panel" style="--c: var(--system)" data-tab="effects">
     <h2><b>06</b> Keys &amp; output</h2>
     <p class="hint">octave and transpose move keyboard programs only · master drives the soft clipper</p>
     <div class="sliders" id="s-system"></div>
   </section>
 
-  <section class="panel" style="--c: var(--preset)">
+  <section class="panel" style="--c: var(--preset)" data-tab="effects">
     <h2><b>07</b> Tone preview</h2>
     <p class="hint">drawn from the same tables the firmware uses · moves with Brightness, Decay, Hardness and Metallic</p>
     <canvas id="preview" width="1100" height="190"></canvas>
@@ -667,6 +682,24 @@
     }
   }
 
+  /* Top tabs: Presets (program + patch library) · Pads (play surface) ·
+     GM (GM map, pad programs only) · Effects (Voice/Body/Space/Keys/Tone). */
+  const editorTab = { name: 'presets' };
+  function refreshTabVisibility() {
+    document.querySelectorAll('[data-tab]').forEach((s) => {
+      const t = s.getAttribute('data-tab');
+      let show = (t === editorTab.name);
+      if (s.id === 'gm-panel') show = show && IS_PAD(state.program);
+      s.style.display = show ? '' : 'none';
+    });
+    document.querySelectorAll('.tabbtn').forEach((b) => b.classList.toggle('on', b.dataset.tab === editorTab.name));
+  }
+  function showTab(name) {
+    editorTab.name = name;
+    refreshTabVisibility();
+    if (name === 'effects') drawPreview();
+  }
+
   function setProgram(p, send) {
     const np = clamp(Math.round(p), 0, PROGRAMS.length - 1);
     if (np !== state.program) loadedDesigns = {};   /* belonged to the previous program/patch */
@@ -784,9 +817,7 @@
 
   function buildGm() {
     const p = state.program;
-    const panel = $('#gm-panel');
-    panel.style.display = IS_PAD(p) ? '' : 'none';
-    if (!IS_PAD(p)) return;
+    if (!IS_PAD(p)) { refreshTabVisibility(); return; }
     const box = $('#gm');
     box.textContent = '';
     for (let n = 35; n <= 81; n++) {
@@ -804,6 +835,7 @@
       : p === 16
       ? 'Green names are Folk voices that replace the drum-kit sounds with bodhrán, bones, spoons, tabor, cajón and the rest; the pad grid above is notes 84–99.'
       : 'Every note from 35 to 81 has a voice. The pad grid above is notes 84–99 and is the same on the device pads. A green outline means you have designed the pad that plays this note.';
+    refreshTabVisibility();
   }
 
   const keysDown = new Set();
@@ -2538,6 +2570,8 @@
   }
 
   async function boot() {
+    document.querySelectorAll('.tabbtn').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+    refreshTabVisibility();
     buildPrograms();
     buildSliders();
     loadDesigns();
