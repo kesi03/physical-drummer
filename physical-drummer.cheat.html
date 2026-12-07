@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Physical Drummer · VIBE FM cheat sheet</title>
+<style>
+  body{background:#140e1e;color:#f7efe3;font:14px/1.5 system-ui,sans-serif;margin:0;padding:24px;max-width:980px;margin:auto}
+  h1{color:#e8b54a;margin:0 0 4px}h2{color:#e8b54a;margin-top:28px;font-size:16px;text-transform:uppercase;letter-spacing:.06em}
+  table{width:100%;border-collapse:collapse;margin-top:8px}td,th{border-bottom:1px solid #433055;padding:6px 8px;text-align:left;vertical-align:top}
+  th{color:#aa9bb8;width:190px;font-weight:500}.pill{display:inline-block;background:#21172d;border:1px solid #433055;border-radius:4px;padding:1px 6px;margin:2px}
+  small{color:#aa9bb8}code{color:#a8e0f2}
+</style>
+</head>
+<body>
+<h1>Physical Drummer</h1>
+<small>Non-sampled physical-modelling percussion for VIBE FM · nine kits, eight pitched instruments · no samples, no IRs</small>
+
+<h2>Start page: PRESETS</h2>
+<table>
+  <tr><th>DATA</th><td>Turn to choose one of the seventeen factory programs. ENTER opens VOICE.</td></tr>
+  <tr><th>ENC B / F2 / F4</th><td>Previous / next program, from any page.</td></tr>
+  <tr><th>Pads 1–16</th><td>Choose programs 1–16 and audition them; Folk (17) is reached with DATA, ENC B or F2 / F4.</td></tr>
+  <tr><th>Touch</th><td>Tap a preset row to select and audition it; tap a tab to open that page.</td></tr>
+  <tr><th>K1–K6</th><td>PRESETS · VOICE · BODY · SPACE · KEYS · OUTPUT</td></tr>
+  <tr><th>RETURN</th><td>Back to PRESETS.</td></tr>
+</table>
+
+<h2>Global controls</h2>
+<table>
+  <tr><th>Keys / MIDI</th><td>Play the current kit, or the pitched keyboard programs.</td></tr>
+  <tr><th>Pads (other pages)</th><td>Play the sixteen pads of the current kit; keyboard programs play a scale.</td></tr>
+  <tr><th>ENC A</th><td>Change page.</td></tr>
+  <tr><th>ENC 1–4</th><td>The four values shown on the open page.</td></tr>
+  <tr><th>F1</th><td>Next page.</td></tr>
+  <tr><th>F2 / F4</th><td>Previous / next preset.</td></tr>
+  <tr><th>F3 / PLAY</th><td>Start or stop the two-bar 120 BPM demo groove; it loops until stopped.</td></tr>
+  <tr><th>F5 / HOME / MENU</th><td>Controls overview; close it the same way.</td></tr>
+  <tr><th>F6</th><td>Save the complete state to <code>physical-drummer-state</code>.</td></tr>
+  <tr><th>REC / STOP</th><td>Panic: stop the demo and silence all voices.</td></tr>
+  <tr><th>DATA + ENTER</th><td>FOCUS on the value pages: DATA walks the controls, ENTER edits, DATA changes, ENTER leaves.</td></tr>
+  <tr><th>Touch</th><td>Tap a tab under the header; tap or drag a value card to set it.</td></tr>
+</table>
+
+<h2>Value pages</h2>
+<table>
+  <tr><th>VOICE</th><td>Brightness · Decay · Hardness · Metallic</td></tr>
+  <tr><th>BODY</th><td>Body · Body Q · Tune · Humanize</td></tr>
+  <tr><th>SPACE</th><td>Reverb · Space · Width · Master</td></tr>
+  <tr><th>KEYS</th><td>Octave · Transpose · Tune · Humanize</td></tr>
+  <tr><th>OUTPUT</th><td>Master · Reverb · Space · Width</td></tr>
+</table>
+
+<h2>Factory programs</h2>
+<p>
+<span class="pill">01 Rock Kit</span><span class="pill">02 Jazz Kit</span><span class="pill">03 Brush Kit</span>
+<span class="pill">04 Latin</span><span class="pill">05 Wood Perc</span><span class="pill">06 Metal Perc</span>
+<span class="pill">07 Salsa</span><span class="pill">08 Orchestral</span>
+</p>
+<p>
+<span class="pill">09 Steel Drum</span><span class="pill">10 Handpan</span><span class="pill">11 Tongue Drum</span>
+<span class="pill">12 Marimba</span><span class="pill">13 Vibraphone</span><span class="pill">14 Tubular Bells</span>
+<span class="pill">15 Glockenspiel</span><span class="pill">16 Xylophone</span><span class="pill">17 Folk</span>
+</p>
+<small>Programs 1–8 and 17 are pad kits. Programs 9–16 are pitched instruments: keys and MIDI play any note, with Octave and Transpose on the KEYS page.</small>
+
+<h2>MIDI and pads</h2>
+<table>
+  <tr><th>Notes 35–81</th><td>General MIDI percussion in every pad program (kick, snare, hats, toms, cymbals, Latin and orchestral percussion).</td></tr>
+  <tr><th>Notes 84–99</th><td>The sixteen-pad layout of the current program, the same sounds the device pads and Editor grid play.</td></tr>
+  <tr><th>Wood Perc</th><td>Drum notes become cajon, slit drums and wood blocks.</td></tr>
+  <tr><th>Salsa</th><td>Latin percussion set with timbale, conga, bongo, cascara and campana voices.</td></tr>
+  <tr><th>Orchestral</th><td>Timpani, bass drum, snare, field drum, gong, tam-tam, cymbals, triangle, bells and castanets.</td></tr>
+  <tr><th>Folk</th><td>Bodhrán, bones, spoons, tambourine, washboard, Jew's harp, wood block, claves, castanets, tabor, cajón, cowbell, triangle, rattle, dulcimer hammers and stomp board. GM drum notes are translated to these voices.</td></tr>
+</table>
+
+<h2>Sound engine</h2>
+<table>
+  <tr><th>Kick</th><td>Pitch-swept sine plus shell resonance.</td></tr>
+  <tr><th>Skins / woods</th><td>Karplus-Strong strings for toms, congas, bongos and wooden percussion.</td></tr>
+  <tr><th>Membranes</th><td>Three partials with their own ring times, a pitch drop and a band-passed noise slap.</td></tr>
+  <tr><th>Cymbals</th><td>Noise wash plus non-harmonic ring modes, a stick transient and a longer ride ping.</td></tr>
+  <tr><th>Body</th><td>Three-band shell / body resonator under every instrument.</td></tr>
+  <tr><th>Physical designs</th><td>Geometry drums, metals and cymbals derive pitch, modes, decay and brightness from size, material, thickness, tension, damping and strike position.</td></tr>
+  <tr><th>Space</th><td>Small stereo room, width control, master level and soft limiter.</td></tr>
+</table>
+
+<h2>Editor page bytes</h2>
+<table>
+  <tr><th>0x20</th><td>Request the current preset status.</td></tr>
+  <tr><th>0x21</th><td>Save state.</td></tr>
+  <tr><th>0x22</th><td>Stop demo and all notes off.</td></tr>
+  <tr><th>0x23</th><td>Toggle demo.</td></tr>
+  <tr><th>0x24</th><td>All notes off.</td></tr>
+  <tr><th>0x40 preset</th><td>Select a factory preset 0–16.</td></tr>
+  <tr><th>0x50 note vel</th><td>Play a note from the page (velocity 0 releases).</td></tr>
+</table>
+<small>Firmware status: <code>physical-drummer|&lt;preset&gt;|&lt;name&gt;</code></small>
+</body>
+</html>

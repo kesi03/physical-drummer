@@ -1,0 +1,7 @@
+export/
+out/
+sdk/build/
+firmware/physical-drummer/patchtest-store/
+tools/shim/
+scripts/shims/
+__pycache__/

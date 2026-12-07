@@ -1,0 +1,11 @@
+{
+  "what": "A non-sampled drum kit for VIBE FM: it uses only the original DSP, no samples, no impulse responses and no third-party sound data.",
+  "author": "Kester Simm",
+  "kinds": [
+    "synth"
+  ],
+  "cheat": "https://github.com/kesi03/physical-drummer/blob/main/physical-drummer.cheat.html",
+  "image": "docs/card.png",
+  "color": "#E8B54A",
+  "sounds": "original DSP: no samples, no impulse responses and no third-party sound data"
+}

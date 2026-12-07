@@ -1,0 +1,2568 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PHYSICAL DRUMMER · editor</title>
+<style>
+  :root {
+    --bg: #101010;
+    --panel: #181818;
+    --panel2: #202020;
+    --edge: #343434;
+    --ink: #f2f2f2;
+    --dim: #9a9a9a;
+    --preset: #e8b54a;
+    --voice: #66c8ff;
+    --body: #91d77a;
+    --kit: #ff964c;
+    --space: #b085ff;
+    --system: #d0d0d0;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); }
+  body { color: var(--ink); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+  #app { max-width: 1180px; margin: 0 auto; padding: 18px 16px 36px; }
+
+  header {
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    padding: 14px 18px; border: 1px solid var(--edge); border-radius: 16px; background: var(--panel);
+  }
+  .mark {
+    width: 52px; height: 52px; border-radius: 14px; flex: 0 0 auto; display: grid; place-items: center;
+    font-weight: 900; font-size: 21px; color: #1a1305; background: var(--preset);
+    box-shadow: inset 0 2px 0 rgba(255,255,255,.45), 0 3px 0 #7a5d1f;
+  }
+  h1 { margin: 0; font-size: clamp(22px, 3.4vw, 34px); letter-spacing: .08em; line-height: 1; }
+  h1 span { color: var(--preset); }
+  .sub { margin: 5px 0 0; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
+  .top { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .pill {
+    padding: 5px 11px; border-radius: 999px; border: 1px solid var(--edge); background: var(--panel2);
+    font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim);
+  }
+  .pill.live { color: var(--body); border-color: #3d5a34; }
+  button {
+    font: inherit; color: var(--ink); background: var(--panel2); border: 1px solid #4a4a4a;
+    border-radius: 9px; padding: 7px 12px; cursor: pointer;
+  }
+  button:hover { border-color: #777; }
+  button:active { transform: translateY(1px); }
+  button.hot { background: var(--preset); color: #1a1305; border-color: var(--preset); font-weight: 700; }
+
+  .panel {
+    margin-top: 14px; padding: 15px 16px 17px; border: 1px solid var(--edge); border-radius: 16px;
+    background: var(--panel); position: relative; overflow: hidden;
+  }
+  .panel::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--c, var(--preset)); }
+  .panel h2 { margin: 0 0 2px; font-size: 16px; letter-spacing: .14em; text-transform: uppercase; color: var(--c, var(--preset)); }
+  .panel h2 b { color: var(--dim); font-size: 12px; margin-right: 8px; }
+  .hint { margin: 0 0 12px; font-size: 11px; letter-spacing: .09em; text-transform: uppercase; color: var(--dim); }
+
+  /* program picker */
+  .groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .group h3 { margin: 0 0 6px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+  .progs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .prog { padding: 8px 11px; border-radius: 10px; font-size: 13px; }
+  .prog.on { background: var(--preset); color: #1a1305; border-color: var(--preset); font-weight: 700; }
+
+  /* sliders */
+  .sliders { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .sl { padding: 10px 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--panel2); }
+  .sl .top2 { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .sl label { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+  .sl output { font: 700 12px ui-monospace, Consolas, monospace; color: var(--c); }
+  .sl input[type=range] { width: 100%; accent-color: var(--c); margin: 0; }
+  .sl .bar { height: 4px; margin-top: 6px; border-radius: 2px; background: #333; overflow: hidden; }
+  .sl .bar i { display: block; height: 100%; width: 0; background: var(--c); }
+
+  /* pads */
+  .pads { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .pad {
+    min-height: 78px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    border-radius: 14px; background: linear-gradient(160deg, #2a2a2a, #1c1c1c); border: 1px solid #444;
+    user-select: none; touch-action: none; text-align: center; padding: 6px;
+  }
+  .pad b { font-size: 13px; }
+  .pad small { font: 700 10px/1 ui-monospace, Consolas, monospace; color: var(--dim); }
+  .pad.hit { background: linear-gradient(160deg, var(--kit), #b5561a); color: #1a0c02; transform: translateY(2px); }
+  .pad.hit small { color: #3b1d08; }
+
+  /* GM map */
+  .gm { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+  .gmk {
+    display: flex; gap: 8px; align-items: baseline; text-align: left; padding: 6px 9px; border-radius: 9px;
+    background: var(--panel2); border: 1px solid var(--edge); user-select: none; touch-action: none; cursor: pointer;
+  }
+  .gmk b { font: 700 11px ui-monospace, Consolas, monospace; color: var(--kit); min-width: 22px; }
+  .gmk span { font-size: 12px; }
+  .gmk.alt span { color: var(--body); }
+  .gmk.off { opacity: .4; cursor: default; }
+  .gmk.ed { border-color: var(--body); box-shadow: inset 0 0 0 1px var(--body); }
+  .gmk.ed b { color: var(--body); }
+  .gmk.hit { background: var(--kit); border-color: var(--kit); }
+  .gmk.hit b, .gmk.hit span { color: #1a0c02; }
+  .legend { margin: 10px 0 0; font-size: 12px; color: var(--dim); }
+
+  /* keyboard */
+  .keys { position: relative; height: 150px; display: flex; user-select: none; touch-action: none; }
+  .key.w {
+    flex: 1 1 0; border: 1px solid #555; border-radius: 0 0 8px 8px; background: linear-gradient(#f4f1e8, #d8d3c4);
+    color: #333; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px;
+    font: 700 10px ui-monospace, Consolas, monospace; cursor: pointer;
+  }
+  .key.b {
+    position: absolute; top: 0; width: 3.2%; height: 92px; background: linear-gradient(#333, #0a0a0a);
+    border: 1px solid #000; border-radius: 0 0 6px 6px; z-index: 2; cursor: pointer;
+  }
+  .key.w.hit { background: linear-gradient(var(--kit), #d9741f); }
+  .key.b.hit { background: linear-gradient(#d9741f, #9c4a0c); }
+
+  /* pad selection + designer */
+  .toolbar { display: flex; align-items: center; gap: 10px; margin: -4px 0 12px; flex-wrap: wrap; }
+  .toolbar #sel-label { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+  .toolbar button:disabled { opacity: .35; cursor: default; }
+  .pad.sel { outline: 2px solid var(--preset); outline-offset: 1px; }
+  .pad.edited::after { content: ""; position: absolute; top: 8px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--body); }
+  .pad { position: relative; }
+
+  #dz { position: fixed; inset: 0; z-index: 50; display: none; background: rgba(0,0,0,.72); overflow: auto; padding: 18px 12px; }
+  #dl { position: fixed; inset: 0; z-index: 60; display: none; background: rgba(0,0,0,.72); overflow: auto; padding: 18px 12px; }
+  #dl.open { display: block; }
+  #dl-text { min-height: 240px; width: 100%; font: 11px/1.4 ui-monospace, Consolas, monospace; color: var(--ink); background: var(--panel2); border: 1px solid #4a4a4a; border-radius: 8px; padding: 8px; resize: vertical; }
+  #dz.open { display: block; }
+  .dz-box { max-width: 680px; margin: 0 auto; background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; padding: 18px 18px 20px; position: relative; }
+  .dz-box::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--preset); border-radius: 16px 0 0 16px; }
+  .dz-box h2 { margin: 0; font-size: 18px; letter-spacing: .14em; text-transform: uppercase; color: var(--preset); }
+  .dz-sub { margin: 3px 0 14px; font-size: 12px; color: var(--dim); }
+  .dz-row { display: grid; grid-template-columns: 130px 1fr 92px; gap: 10px; align-items: center; padding: 6px 0; }
+  .dz-row label { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+  .dz-row input[type=range] { width: 100%; accent-color: var(--preset); }
+  .dz-row input[type=number], .dz-row select, #dz-kitname, #dz-text {
+    font: inherit; color: var(--ink); background: var(--panel2); border: 1px solid #4a4a4a; border-radius: 8px; padding: 6px 8px; width: 100%;
+  }
+  .dz-row select { grid-column: 2 / 4; }
+  .dz-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 10px; }
+  .geo-out { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 10px 0 4px; }
+  .geo-out div { background: var(--panel2); border: 1px solid var(--edge); border-radius: 10px; padding: 7px 9px; }
+  .geo-out small { display: block; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+  .geo-out b { font: 700 14px ui-monospace, Consolas, monospace; color: var(--body); }
+  .geo-h { margin: 12px 0 2px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+  @media (max-width: 560px) { .geo-out { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  #dz-text { min-height: 120px; font: 11px/1.4 ui-monospace, Consolas, monospace; resize: vertical; }
+  .dz-note { margin: 8px 0 0; font-size: 11px; color: var(--dim); }
+  .dz-msg { min-height: 18px; margin: 6px 0 0; font-size: 12px; font-weight: 700; color: var(--body); }
+
+  /* physical designer */
+  #pd { position: fixed; inset: 0; z-index: 55; display: none; background: rgba(0,0,0,.78); overflow: auto; padding: 18px 12px; }
+  #pd.open { display: block; }
+  .pd-box { max-width: 980px; margin: 0 auto; background: var(--panel); border: 1px solid var(--edge); border-radius: 16px; padding: 18px; position: relative; }
+  .pd-box::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--body); border-radius: 16px 0 0 16px; }
+  .pd-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .pd-box h2 { margin: 0; font-size: 18px; letter-spacing: .14em; text-transform: uppercase; color: var(--body); }
+  .pd-sub { font-size: 12px; color: var(--dim); }
+  .pd-grid { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 16px; margin-top: 12px; }
+  .pd-cats { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .pd-cat { padding: 5px 10px; border-radius: 999px; font-size: 11px; letter-spacing: .06em; }
+  .pd-cat.on { background: var(--body); color: #082008; border-color: var(--body); font-weight: 700; }
+  .pd-list { display: flex; flex-direction: column; gap: 4px; max-height: 430px; overflow: auto; padding-right: 2px; }
+  .pd-item { text-align: left; padding: 6px 10px; border-radius: 8px; font-size: 12px; }
+  .pd-item.on { border-color: var(--body); box-shadow: inset 0 0 0 1px var(--body); font-weight: 700; }
+  .pd-sec { margin: 14px 0 4px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+  .pd-desc { margin: 10px 0 0; font-size: 12px; color: var(--dim); line-height: 1.55; }
+  .pd-family { margin: 0 0 6px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--body); }
+  @media (max-width: 620px) { .pd-grid { grid-template-columns: 1fr; } .pd-list { max-height: 200px; } }
+
+  /* patch library */
+  .patchlib { margin-top: 14px; border-top: 1px solid var(--edge); padding-top: 12px; }
+  .patch-cur { font-weight: 700; letter-spacing: .06em; margin-bottom: 8px; }
+  .patch-dirty { color: var(--kit); margin-left: 8px; }
+  .patch-tools { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .patch-tools input, .upatch input {
+    font: inherit; color: var(--ink); background: var(--panel2); border: 1px solid #4a4a4a;
+    border-radius: 8px; padding: 7px 10px;
+  }
+  .patch-tools input { flex: 1 1 220px; }
+  .patch-tools select, .toolbar select, .upatch select {
+    font: inherit; color: var(--ink); background: var(--panel2); border: 1px solid #4a4a4a;
+    border-radius: 8px; padding: 6px 8px;
+  }
+  .toolbar select:disabled, .toolbar button:disabled { opacity: .35; cursor: default; }
+  .user-patches { display: flex; flex-direction: column; gap: 6px; }
+  .upatch { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 7px 9px; border: 1px solid var(--edge); border-radius: 10px; background: var(--panel2); }
+  .upatch.cur { border-color: var(--preset); box-shadow: inset 0 0 0 1px var(--preset); }
+  .upatch input { flex: 1 1 160px; }
+  .upatch .base { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
+  .upatch button { padding: 5px 9px; }
+  .patch-empty { font-size: 12px; color: var(--dim); padding: 4px 2px; }
+
+  /* preview */
+  #preview { display: block; width: 100%; height: 190px; border-radius: 12px; background: #131313; border: 1px solid var(--edge); }
+  .pv-note { margin: 8px 0 0; font-size: 12px; color: var(--dim); }
+
+  footer {
+    margin-top: 14px; padding: 10px 14px; border: 1px solid var(--edge); border-radius: 12px; background: var(--panel);
+    display: flex; gap: 12px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--dim);
+  }
+  #status { font-weight: 700; letter-spacing: .04em; color: var(--ink); }
+
+  @media (max-width: 900px) {
+    .sliders, .pads { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .groups { grid-template-columns: 1fr; }
+    .top { margin-left: 0; }
+  }
+  @media (max-width: 520px) { .sliders { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="mark">PD</div>
+    <div>
+      <h1>PHYSICAL <span>DRUMMER</span></h1>
+      <p class="sub">physical-modelling percussion · no samples · no impulse responses</p>
+    </div>
+    <div class="top">
+      <span id="live" class="pill">booting</span>
+      <button id="defaults" class="hot" title="Load this program's factory control set">PROGRAM DEFAULTS</button>
+    </div>
+  </header>
+
+  <section class="panel" style="--c: var(--preset)">
+    <h2><b>01</b> Program</h2>
+    <p class="hint">choose the instrument · pad programs show 16 pads · the others play as a keyboard</p>
+    <div class="groups" id="groups"></div>
+    <div class="patchlib">
+      <div class="patch-cur"><span id="patch-cur">PATCH: —</span><span id="patch-dirty" class="patch-dirty"></span></div>
+      <div class="patch-tools">
+        <button id="patch-save" class="hot">SAVE</button>
+        <input id="patch-name" type="text" maxlength="47" placeholder="name for SAVE AS" aria-label="Name for Save As">
+        <select id="patch-cat" aria-label="Category for Save As">
+          <option value="-1">same category</option>
+          <option value="0">Drum Kits</option>
+          <option value="1">Percussion</option>
+          <option value="2">Keys</option>
+        </select>
+        <button id="patch-saveas">SAVE AS</button>
+        <button id="patch-refresh">REFRESH LIST</button>
+        <button id="patch-export" title="Download the currently loaded patch as a .json file (no media folder involved)">EXPORT JSON (CURRENT)</button>
+        <button id="patch-import">IMPORT FILE</button>
+        <input id="patch-file" type="file" accept=".pd,.json" hidden aria-label="Patch file to import">
+      </div>
+      <div id="user-patches" class="user-patches"></div>
+      <p class="hint patch-hint">Categories match the device preset menu: Drum Kits · Percussion · Keys. A copy keeps its source's category; move a patch with its category dropdown. SAVE on a factory patch stores your own copy; SAVE on one of yours overwrites it. User patches live in the firmware storage (patches/user_NNN.pd) and survive firmware updates. EXPORT JSON (CURRENT) and each patch's EXPORT JSON open a dialog with the preset as copyable JSON (save it as &lt;name&gt;.json); the binary .pd media export is the EXPORT .PD card button / SHIFT+F6 on the device. IMPORT FILE uploads a .json or .pd — or drop a .pd file onto the window. Unlisted here? Press REFRESH LIST, or your host may not pass patch bytes to this page. The instrument picker above the pads (§02) sets the selected pad to any GM drum, factory-kit pad sound, physical preset or designer voice — SAVE the patch to keep it there.</p>
+    </div>
+  </section>
+
+  <section class="panel" id="play-panel" style="--c: var(--kit)">
+    <h2><b>02</b> <span id="play-title">Pads</span></h2>
+    <p class="hint" id="play-hint"></p>
+    <div class="toolbar" id="play-tools">
+      <button id="edit-pad" class="hot" disabled>EDIT PAD</button>
+      <button id="phys-pad" disabled>PHYSICAL</button>
+      <select id="gm-pad" aria-label="Instrument for the selected pad" disabled></select>
+      <button id="gm-pad-set" disabled>SET PAD INSTRUMENT</button>
+      <span id="sel-label">select a pad, then press edit</span>
+    </div>
+    <div id="play"></div>
+  </section>
+
+  <section class="panel" id="gm-panel" style="--c: var(--kit)">
+    <h2><b>GM</b> <span>General MIDI drum map</span></h2>
+    <p class="hint">incoming MIDI notes 35–81 play these · click to audition</p>
+    <div class="gm" id="gm"></div>
+    <p class="legend" id="gm-legend"></p>
+  </section>
+
+  <section class="panel" style="--c: var(--voice)">
+    <h2><b>03</b> Voice</h2>
+    <p class="hint">timbre · ring length · strike response · metal resonance</p>
+    <div class="sliders" id="s-voice"></div>
+  </section>
+
+  <section class="panel" style="--c: var(--body)">
+    <h2><b>04</b> Body</h2>
+    <p class="hint">shell / bar resonance · randomisation · pitch offset</p>
+    <div class="sliders" id="s-body"></div>
+  </section>
+
+  <section class="panel" style="--c: var(--space)">
+    <h2><b>05</b> Space</h2>
+    <p class="hint">room send · room size · stereo spread</p>
+    <div class="sliders" id="s-space"></div>
+  </section>
+
+  <section class="panel" style="--c: var(--system)">
+    <h2><b>06</b> Keys &amp; output</h2>
+    <p class="hint">octave and transpose move keyboard programs only · master drives the soft clipper</p>
+    <div class="sliders" id="s-system"></div>
+  </section>
+
+  <section class="panel" style="--c: var(--preset)">
+    <h2><b>07</b> Tone preview</h2>
+    <p class="hint">drawn from the same tables the firmware uses · moves with Brightness, Decay, Hardness and Metallic</p>
+    <canvas id="preview" width="1100" height="190"></canvas>
+    <p class="pv-note" id="pv-note"></p>
+  </section>
+
+  <footer>
+    <span id="status">waiting for firmware…</span>
+    <span id="note-api"></span>
+  </footer>
+</div>
+
+<div id="dl" role="dialog" aria-modal="true" aria-label="Exported patch file">
+  <div class="dz-box">
+    <h2 id="dl-title">Patch file</h2>
+    <p class="dz-note" id="dl-note"></p>
+    <textarea id="dl-text" readonly spellcheck="false"></textarea>
+    <div class="dz-actions">
+      <button id="dl-copy" class="hot">COPY</button>
+      <button id="dl-close">CLOSE</button>
+    </div>
+    <p class="dz-msg" id="dl-msg"></p>
+  </div>
+</div>
+
+<div id="dz" role="dialog" aria-modal="true" aria-label="Drum Designer">
+  <div class="dz-box">
+    <h2>Drum Designer</h2>
+    <p class="dz-sub" id="dz-sub"></p>
+    <div class="dz-row"><label for="dz-kind">Instrument</label><select id="dz-kind"></select></div>
+    <div id="dz-fields"></div>
+    <div class="dz-actions">
+      <button id="dz-audition" class="hot">AUDITION</button>
+      <button id="dz-reset">ORIGINAL SOUND</button>
+      <button id="dz-resetall">RESET ALL PADS</button>
+      <button id="dz-copy1">COPY INSTRUMENT</button>
+      <button id="dz-copyk">COPY WHOLE KIT</button>
+      <button id="dz-import">IMPORT PASTE</button>
+      <button id="dz-close">CLOSE</button>
+    </div>
+    <div class="dz-row"><label for="dz-kitname">Kit name</label><input id="dz-kitname" type="text" value="My Kit"></div>
+    <textarea id="dz-text" spellcheck="false" placeholder="Copied text appears here. To load a design back, paste it here and press IMPORT PASTE."></textarea>
+    <p class="dz-msg" id="dz-msg"></p>
+    <p class="dz-note">Your changes replace the factory sound straight away: on the device pads, on the layout notes (84–99) and on the General MIDI notes this instrument stands for (marked green in the GM map). They are re-sent whenever the Editor opens. Copy the instrument or the whole kit and send it to me and I will build it into the firmware for good.</p>
+  </div>
+</div>
+
+<div id="pd" role="dialog" aria-modal="true" aria-label="Physical Designer">
+  <div class="pd-box">
+    <div class="pd-head">
+      <h2>Physical Designer</h2>
+      <span class="pd-sub" id="pd-sub"></span>
+    </div>
+    <p class="dz-note">Describe the instrument: shape, size, alloy and skin decide the sound. The same physical model runs in the firmware.</p>
+    <div class="pd-grid">
+      <div class="pd-browser">
+        <div class="pd-cats" id="pd-cats"></div>
+        <div class="pd-list" id="pd-list"></div>
+      </div>
+      <div class="pd-editor">
+        <p class="pd-family" id="pd-family"></p>
+        <div id="pd-fields"></div>
+        <div class="pd-sec">Derived parameters</div>
+        <div class="geo-out" id="pd-out"></div>
+        <div class="pd-sec">Mix</div>
+        <div id="pd-mix"></div>
+        <p class="pd-desc" id="pd-desc"></p>
+      </div>
+    </div>
+    <div class="dz-actions">
+      <button id="pd-audition" class="hot">AUDITION</button>
+      <button id="pd-reset">RESET TO DEFAULTS</button>
+      <button id="pd-original">ORIGINAL SOUND</button>
+      <button id="pd-lowlevel">LOW-LEVEL EDIT</button>
+      <button id="pd-close">CLOSE</button>
+    </div>
+    <p class="dz-msg" id="pd-msg"></p>
+  </div>
+</div>
+
+<script src="vibe-editor.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  /* ---- data that mirrors the firmware ---------------------------------- */
+
+  /* order and names match PD_PROGRAM_NAMES in presets.h */
+  const PROGRAMS = [
+    'Rock Kit', 'Jazz Kit', 'Brush Kit', 'Latin', 'Wood Perc', 'Metal Perc',
+    'Salsa', 'Orchestral', 'Steel Drum', 'Handpan', 'Tongue Drum', 'Marimba', 'Vibraphone', 'Tubular Bells', 'Glockenspiel', 'Xylophone',
+    'Folk'
+  ];
+  /* Categories, in the firmware's order (PD_CAT_* in patch_manager.h) */
+  const CATS = ['Drum Kits', 'Percussion', 'Keys'];
+  const factoryCategory = (p) => (p >= 8 && p <= 15 ? 2 : p <= 2 ? 0 : 1);
+  const GROUPS = [
+    { name: 'Drum Kits', ids: [0, 1, 2] },
+    { name: 'Percussion', ids: [3, 4, 5, 6, 7, 16] },
+    { name: 'Keys', ids: [8, 9, 10, 11, 12, 13, 14, 15] },
+  ];
+  const IS_PAD = (p) => p <= 7 || p === 16;
+
+  /* pad layout notes: PD_PAD_NOTE_BASE + pad. Incoming MIDI notes 35..81 play General MIDI percussion. */
+  const PAD_BASE = 84;
+  const PAD_NOTES = Array.from({ length: 16 }, (_, i) => PAD_BASE + i);
+
+  /* instrument names per pad, same order as KIT_* in physical_drummer_impl.h */
+  const PAD_NAMES = {
+    kit: ['Kick', 'Snare', 'Hat closed', 'Hat open', 'Tom hi', 'Tom mid', 'Tom low', 'Crash',
+          'Ride', 'Cowbell', 'Clap', 'Rim', 'Splash', 'China', 'Bongo', 'Conga'],
+    latin: ['Conga low', 'Conga mid', 'Quinto', 'Slap', 'Bongo low', 'Bongo hi', 'Cowbell hi', 'Cowbell low',
+            'Block hi', 'Block low', 'Claves', 'Triangle', 'Agogo hi', 'Agogo low', 'Shaker', 'Cabasa'],
+    wood: ['Block hi', 'Block low', 'Claves', 'Cajon bass', 'Cajon slap', 'Cajon tap', 'Slit drum hi', 'Slit drum low',
+           'Guiro', 'Cabasa', 'Castanets', 'Slapstick', 'Block 600', 'Block 450', 'Block 330', 'Block 1.5k'],
+    salsa: ['Tumba', 'Conga', 'Quinto', 'Conga slap', 'Conga mute', 'Bongo hi', 'Bongo low', 'Timbale hi',
+            'Timbale low', 'Paila (rim)', 'Cascara', 'Campana', 'Clave', 'Guiro', 'Maracas', 'Cabasa'],
+    metal: ['Cowbell hi', 'Cowbell low', 'Triangle', 'Agogo hi', 'Agogo low', 'Bell tree', 'Splash', 'Crash',
+            'Ride', 'China', 'Hat closed', 'Hat open', 'Tambourine', 'Anvil', 'Crotale', 'Chimes'],
+    orch: ['Timpani 1', 'Timpani 2', 'Timpani 3', 'Timpani 4', 'Bass drum', 'Snare', 'Field drum',
+           'Gong', 'Tam-tam', 'Suspended cymbal', 'Piatti', 'Finger cymbals', 'Triangle',
+           'Tubular bells', 'Sleigh bells', 'Castanets'],
+    folk: ['Bodhrán', 'Bones', 'Spoons', 'Tambourine', 'Washboard', "Jew's harp", 'Wood block', 'Claves',
+           'Castanets', 'Tabor', 'Cajón', 'Cowbell', 'Triangle', 'Rattle', 'Dulcimer hammer', 'Stomp board'],
+  };
+  /* GM percussion, notes 35..81, exactly the firmware's GM_DRUMS table; null = no voice */
+  const GM_NAMES = {
+    35: 'Bass drum 2', 36: 'Bass drum 1', 37: 'Side stick', 38: 'Snare', 39: 'Hand clap', 40: 'Electric snare',
+    41: 'Floor tom low', 42: 'Hi-hat closed', 43: 'Floor tom hi', 44: 'Hi-hat pedal', 45: 'Tom low', 46: 'Hi-hat open',
+    47: 'Tom low-mid', 48: 'Tom hi-mid', 49: 'Crash 1', 50: 'Tom high', 51: 'Ride 1', 52: 'China', 53: 'Ride bell',
+    54: 'Tambourine', 55: 'Splash', 56: 'Cowbell', 57: 'Crash 2', 58: 'Vibraslap', 59: 'Ride 2', 60: 'Bongo hi',
+    61: 'Bongo low', 62: 'Conga mute', 63: 'Conga open', 64: 'Conga low', 65: 'Timbale hi', 66: 'Timbale low',
+    67: 'Agogo hi', 68: 'Agogo low', 69: 'Cabasa', 70: 'Maracas', 71: 'Whistle short', 72: 'Whistle long', 73: 'Guiro short',
+    74: 'Guiro long', 75: 'Claves', 76: 'Wood block hi', 77: 'Wood block low', 78: 'Cuica mute', 79: 'Cuica open',
+    80: 'Triangle mute', 81: 'Triangle open'
+  };
+  /* GM_DRUMS from physical_drummer_impl.h as [kind, freq, p1, p2, pan] (gain 1):
+     lets the page recognise which GM instrument a pad is set to (labels,
+     combo sync) and commit the same assignment through the designer path. */
+  const GM_PARAMS = [
+    [1, 48, 2, .4, 0], [1, 52, 2.2, .45, 0], [8, 900, .06, .5, -.1], [2, 190, 0, .3, .05], [3, 0, 0, 0, 0],
+    [2, 205, 0, .26, .05], [12, 88, .75, 4, .35], [4, 0, 0, 0, .35], [12, 102, .7, 4, .3], [4, 0, 0, 0, .35],
+    [12, 120, .65, 4, .2], [5, 0, 0, 0, .35], [12, 148, .58, 4, 0], [12, 180, .52, 4, -.15], [6, 0, 2, 0, -.55],
+    [12, 215, .48, 4, -.3], [6, 0, 3, 0, .5], [6, 0, 5, 0, .6], [9, 1800, 5, .6, .5], [10, 7500, .25, 1, .5],
+    [6, 0, 4, 0, -.35], [9, 540, 7, 0, .15], [6, 0, 2, 0, .55], [10, 3500, .6, .9, 0], [6, 0, 3, 0, .4],
+    [12, 450, .24, 3, -.3], [12, 340, .28, 3, -.45], [12, 205, .25, 2, .15], [12, 205, .65, 0, .15], [12, 125, .85, 0, -.3],
+    [12, 520, .5, 8, .45], [12, 390, .55, 8, .3], [9, 900, 9, 0, .3], [9, 680, 9, 0, .4], [10, 4500, .3, .8, .55],
+    [10, 6000, .12, .9, -.5], [14, 2700, .12, 0, 0], [14, 2500, .5, 0, 0], [13, 4800, 4, .018, .3], [13, 4800, 14, .024, .3],
+    [8, 2400, .07, .15, 0], [8, 1100, .1, .12, -.3], [8, 800, .12, .12, -.15], [15, 300, .25, 1, .2], [15, 330, .55, 0, .2],
+    [9, 2800, 8, .12, .5], [9, 2800, 8, 0, .5]
+  ];
+  function gmDesign(note) {
+    const g = GM_PARAMS[note - 35];
+    return g ? { kind: g[0], freq: g[1], p1: g[2], p2: g[3], pan: g[4], gain: 1 } : null;
+  }
+  /* The GM note a design matches (kind/freq/p1/p2/pan; gain may differ), or null. */
+  function gmMatchForDesign(d) {
+    if (!d) return null;
+    for (let n = 35; n <= 81; n++) {
+      const g = GM_PARAMS[n - 35];
+      if (d.kind === g[0] && Math.abs(d.freq - g[1]) <= 0.01 &&
+          Math.abs(d.p1 - g[2]) <= 0.0015 && Math.abs(d.p2 - g[3]) <= 0.0015 &&
+          Math.abs(d.pan - g[4]) <= 0.0015) return n;
+    }
+    return null;
+  }
+  /* Wood Perc swaps the drum voices for wooden ones (wood_override() in the firmware) */
+  /* Salsa swaps a few notes for Latin timbale-set voices (salsa_override() in the firmware) */
+  const SALSA_GM = { 37: 'Cascara', 38: 'Timbale rim hi', 40: 'Timbale rim low', 53: 'Bongo bell', 56: 'Campana' };
+  const WOOD_GM = { 35: 'Cajon bass', 36: 'Cajon bass', 37: 'Cajon tap', 38: 'Cajon slap', 40: 'Cajon slap',
+    41: 'Slit drum low', 43: 'Slit drum hi', 45: 'Block 330', 47: 'Block 450', 48: 'Block 600', 50: 'Block 1.5k' };
+  /* Folk swaps the drum voices for traditional folk percussion (folk_override() in the firmware) */
+  const FOLK_GM = {
+    35: 'Stomp board', 36: 'Stomp board', 37: 'Claves', 38: 'Bodhrán', 39: 'Rattle', 40: 'Bodhrán',
+    41: 'Tabor', 42: 'Tambourine', 43: 'Spoons', 44: 'Tambourine', 45: 'Tabor', 46: 'Rattle',
+    47: 'Wood block', 48: 'Castanets', 49: 'Tambourine', 50: 'Bodhrán', 51: 'Bones', 52: 'Spoons',
+    53: 'Dulcimer hammer', 54: 'Tambourine', 55: 'Spoons', 56: 'Cowbell', 57: 'Tambourine',
+    58: 'Washboard', 59: 'Bones', 60: 'Triangle', 61: 'Triangle', 62: 'Wood block', 63: 'Cajón',
+    64: 'Cajón', 65: 'Castanets', 66: 'Castanets', 67: 'Cowbell', 68: 'Cowbell', 69: 'Washboard',
+    70: 'Washboard', 71: 'Tabor', 72: 'Tabor', 73: 'Washboard', 74: 'Washboard', 75: 'Claves',
+    76: 'Wood block', 77: 'Wood block', 78: "Jew's harp", 79: "Jew's harp", 80: 'Triangle', 81: 'Triangle'
+  };
+
+  /* the General MIDI notes each pad stands for (GM_LINK in the firmware): a designed pad also changes these notes */
+  const GM_LINK_ROCK  = [[35,36],[38,40],[42,44],[46],[50],[47],[45],[49,57],[51,59],[56],[39],[37],[55],[52],[60],[63]];
+  const GM_LINK_LATIN = [[64],[],[63],[],[61],[60],[],[56],[76],[77],[75],[81],[67],[68],[70],[69]];
+  const GM_LINK_WOOD  = [[76],[77],[75],[35,36],[38,40],[37],[43],[41],[74],[69],[],[],[48],[47],[45],[50]];
+  const GM_LINK_METAL = [[],[56],[81],[67],[68],[],[55],[49,57],[51,59],[52],[42,44],[46],[54],[],[],[]];
+  const GM_LINK_SALSA = [[64],[],[63],[],[62],[60],[61],[65],[66],[38],[37],[56],[75],[74],[70],[69]];
+  const GM_LINK_ORCH  = [[41],[43],[45],[47],[35,36],[38],[40],[52],[57],[49],[55],[],[81],[59],[54],[37]];
+  const GM_LINK_FOLK  = [[38,40],[51,59],[43,55],[42,44],[73,74],[78,79],[76,77],[75,37],[65,66],[41,45],[63,64],[56,67],[80,81],[46,39],[53],[35,36]];
+  const gmLink = (p) => (p === 3 ? GM_LINK_LATIN : p === 4 ? GM_LINK_WOOD : p === 5 ? GM_LINK_METAL : p === 6 ? GM_LINK_SALSA : p === 7 ? GM_LINK_ORCH : p === 16 ? GM_LINK_FOLK : GM_LINK_ROCK);
+
+  const padNames = (p) => (p === 3 ? PAD_NAMES.latin : p === 4 ? PAD_NAMES.wood : p === 5 ? PAD_NAMES.metal : p === 6 ? PAD_NAMES.salsa : p === 7 ? PAD_NAMES.orch : p === 16 ? PAD_NAMES.folk : PAD_NAMES.kit);
+  const padNotes = () => PAD_NOTES;
+
+  /* pd_root_note() */
+  const ROOT = { 8: 60, 9: 50, 10: 48, 11: 48, 12: 60, 13: 60, 14: 72, 15: 60 };
+
+  /* PD_DEFAULTS in presets.h: bright decay hard body body_q metallic humanize reverb space width */
+  const DEFAULTS = [
+    [.60, .40, .70, .80, .40, .40, .20, .15, .50, .50], [.40, .70, .35, .90, .30, .20, .50, .25, .50, .60],
+    [.30, .50, .20, .80, .30, .20, .50, .25, .50, .60], [.80, .50, .90, .70, .60, .30, .40, .10, .40, .70],
+    [.70, .40, .80, .70, .50, .10, .30, .15, .40, .60], [.80, .60, .70, .50, .60, .90, .20, .20, .50, .70],
+    [.75, .55, .80, .70, .55, .40, .35, .12, .40, .70],
+    [.55, .80, .60, .85, .55, .55, .10, .45, .80, .80],
+    [.90, .90, .60, .75, .80, 1.0, .10, .30, .60, .90], [.50, .90, .40, .60, .60, .60, .10, .30, .60, .90],
+    [.50, .60, .40, .70, .50, .30, .10, .25, .50, .80], [.50, .50, .50, .90, .60, .10, .10, .20, .50, .80],
+    [.60, 1.0, .40, .90, .70, .80, .00, .35, .60, 1.0], [.60, 1.0, .50, .70, .70, .90, .00, .40, .70, 1.0],
+    [.80, .60, .60, .30, .50, .90, .00, .30, .60, .90],
+    [.85, .35, .75, .60, .60, .15, .05, .30, .55, .85],
+    [.55, .50, .65, .85, .45, .25, .30, .18, .45, .65],
+  ];
+  const DEFAULT_IDS = ['brightness', 'decay', 'hardness', 'body', 'body_q', 'metallic', 'humanize', 'reverb', 'space', 'width'];
+
+  /* the firmware's pad tables as [kind, freq, p1, p2, pan], generated from physical_drummer_impl.h */
+  const FACTORY = {"0":[[1,52.0,2.2,0.45,0.0],[2,190.0,0.0,0.3,0.05],[4,0.0,0.0,0.0,0.35],[5,0.0,0.0,0.0,0.35],[12,210.0,0.5,4.0,-0.25],[12,160.0,0.55,4.0,-0.05],[12,110.0,0.65,4.0,0.3],[6,0.0,2,0.0,-0.55],[6,0.0,3,0.0,0.5],[9,540.0,7,0.0,0.15],[3,0.0,0.0,0.0,0.0],[8,900.0,0.06,0.5,-0.1],[6,0.0,4,0.0,-0.35],[6,0.0,5,0.0,0.6],[12,440.0,0.26,3.0,-0.4],[12,150.0,0.75,0.0,0.4]],"1":[[1,52.0,2.2,0.45,0.0],[2,190.0,0.0,0.3,0.05],[4,0.0,0.0,0.0,0.35],[5,0.0,0.0,0.0,0.35],[12,210.0,0.5,4.0,-0.25],[12,160.0,0.55,4.0,-0.05],[12,110.0,0.65,4.0,0.3],[6,0.0,2,0.0,-0.55],[6,0.0,3,0.0,0.5],[9,540.0,7,0.0,0.15],[3,0.0,0.0,0.0,0.0],[8,900.0,0.06,0.5,-0.1],[6,0.0,4,0.0,-0.35],[6,0.0,5,0.0,0.6],[12,440.0,0.26,3.0,-0.4],[12,150.0,0.75,0.0,0.4]],"2":[[1,52.0,2.2,0.45,0.0],[2,190.0,0.0,0.3,0.05],[4,0.0,0.0,0.0,0.35],[5,0.0,0.0,0.0,0.35],[12,210.0,0.5,4.0,-0.25],[12,160.0,0.55,4.0,-0.05],[12,110.0,0.65,4.0,0.3],[6,0.0,2,0.0,-0.55],[6,0.0,3,0.0,0.5],[9,540.0,7,0.0,0.15],[3,0.0,0.0,0.0,0.0],[8,900.0,0.06,0.5,-0.1],[6,0.0,4,0.0,-0.35],[6,0.0,5,0.0,0.6],[12,440.0,0.26,3.0,-0.4],[12,150.0,0.75,0.0,0.4]],"3":[[12,125.0,0.85,0.0,-0.3],[12,160.0,0.75,0.0,-0.1],[12,205.0,0.65,0.0,0.15],[12,160.0,0.3,1.0,0.3],[12,340.0,0.28,3.0,-0.45],[12,450.0,0.24,3.0,-0.3],[9,800.0,7,0.0,0.35],[9,540.0,7,0.0,0.45],[8,1000.0,0.1,0.12,-0.2],[8,750.0,0.12,0.12,-0.1],[8,2400.0,0.07,0.15,0.0],[9,2800.0,8,0.0,0.5],[9,900.0,9,0.0,0.3],[9,680.0,9,0.0,0.4],[10,6500.0,0.18,1.0,0.55],[10,4500.0,0.3,0.8,-0.55]],"4":[[8,1100.0,0.1,0.12,-0.3],[8,800.0,0.12,0.12,-0.15],[8,2400.0,0.07,0.15,0.0],[12,90.0,0.26,5.0,-0.1],[12,330.0,0.16,6.0,0.15],[12,200.0,0.12,7.0,0.3],[9,260.0,11,0.0,-0.4],[9,190.0,11,0.0,-0.5],[10,5000.0,0.25,0.6,0.4],[10,7000.0,0.15,0.8,0.5],[8,1700.0,0.05,0.25,-0.2],[8,1300.0,0.08,0.3,0.2],[9,600.0,10,0.0,-0.1],[9,450.0,10,0.0,0.0],[9,330.0,10,0.0,0.1],[8,1500.0,0.09,0.12,0.35]],"5":[[9,800.0,7,0.0,0.3],[9,540.0,7,0.0,0.4],[9,2800.0,8,0.0,0.5],[9,900.0,9,0.0,0.3],[9,680.0,9,0.0,0.4],[9,1500.0,5,0.0,0.0],[6,0.0,4,0.0,-0.35],[6,0.0,2,0.0,-0.55],[6,0.0,3,0.0,0.5],[6,0.0,5,0.0,0.6],[4,0.0,0.0,0.0,0.35],[5,0.0,0.0,0.0,0.35],[10,8000.0,0.25,1.0,0.5],[9,450.0,9,0.0,-0.3],[9,2000.0,5,0.0,0.2],[9,1200.0,5,0.0,-0.2]],"6":[[12,125.0,0.85,0.0,-0.3],[12,160.0,0.75,0.0,-0.1],[12,205.0,0.65,0.0,0.15],[12,160.0,0.3,1.0,0.3],[12,205.0,0.25,2.0,0.2],[12,450.0,0.24,3.0,-0.3],[12,340.0,0.28,3.0,-0.45],[12,520.0,0.5,8.0,0.45],[12,390.0,0.55,8.0,0.3],[12,520.0,0.18,9.0,0.4],[9,1500.0,12,0.0,0.5],[9,400.0,7,1.4,0.55],[8,2400.0,0.07,0.15,0.0],[13,4800.0,14.0,0.024,0.3],[10,6000.0,0.12,0.9,-0.5],[10,4500.0,0.3,0.8,0.55]],"7":[[12,73,3.2,10,-0.35],[12,92,2.8,10,-0.2],[12,110,2.4,10,0.05],[12,130,2.0,10,0.2],[1,44,1.6,0.8,0],[2,185,0,0.34,0.05],[2,150,0,0.52,0.15],[9,70,13,0,0.1],[9,52,13,1.25,-0.2],[6,0,2,0,-0.3],[6,0,2,0,0.3],[9,3400,8,0.3,0.35],[9,2800,8,0,0.45],[9,520,6,0,-0.35],[10,9500,0.45,1.0,0.45],[8,2600,0.05,0.3,-0.25]],"16":[[12,88,0.62,11,-0.25],[8,1850,0.045,0.55,-0.15],[9,2800,8,0.075,0.12],[10,7600,0.22,1.0,0.4],[13,5200,16,0.02,-0.3],[9,116,2,1.25,-0.1],[8,1100,0.09,0.25,-0.1],[8,2400,0.06,0.15,0.15],[8,2800,0.045,0.35,0.3],[12,140,0.58,4,-0.35],[12,92,0.32,5,0.2],[9,540,7,0,0.35],[9,2800,8,0,0.45],[10,5200,0.34,0.8,-0.5],[8,620,0.14,0.3,-0.25],[1,55,1.8,0.3,0]]};
+
+  /* MODAL_PRESETS for the keyboard programs: ratio, amp, t60 */
+  const MODAL = {
+    8:  { r: [1, 2, 3, 4.25, 5.4],        a: [1, .6, .3, .25, .15],      t: [2.6, 1.8, 1.2, .9, .6] },
+    9:  { r: [1, 2, 3, 4],                a: [1, .6, .25, .12],          t: [4, 3, 2.2, 1.5] },
+    10:  { r: [1, 2.02, 3.1, 4.2],         a: [1, .4, .2, .1],            t: [1.6, .9, .5, .3] },
+    11:  { r: [1, 4, 9.9],                 a: [1, .5, .2],                t: [1.2, .35, .12] },
+    12: { r: [1, 4, 10],                  a: [1, .35, .12],              t: [5, 2, .8] },
+    13: { r: [1, 2.76, 5.4, 8.93, 13.3],  a: [1, .8, .5, .2, .1],        t: [8, 6, 4, 2.5, 1.5] },
+    14: { r: [1, 2.76, 5.4, 8.93],        a: [1, .8, .6, .3],            t: [3, 1.5, .8, .4] },
+    15: { r: [1, 3, 6],                   a: [1, .55, .3],               t: [1.4, .5, .25] },
+  };
+  /* (tubular bells is program 13, glockenspiel 14, xylophone 15) */
+
+  /* slider specs: id matches the firmware's vibe_param ids */
+  const SPECS = {
+    voice: [
+      { id: 'brightness', label: 'Brightness', min: 0, max: 1, step: .005, pct: 1 },
+      { id: 'decay',      label: 'Decay',      min: 0, max: 1, step: .005, pct: 1 },
+      { id: 'hardness',   label: 'Hardness',   min: 0, max: 1, step: .005, pct: 1 },
+      { id: 'metallic',   label: 'Metallic',   min: 0, max: 1, step: .005, pct: 1 },
+    ],
+    body: [
+      { id: 'body',     label: 'Body',     min: 0, max: 1, step: .005, pct: 1 },
+      { id: 'body_q',   label: 'Body Q',   min: 0, max: 1, step: .005, pct: 1 },
+      { id: 'humanize', label: 'Humanize', min: 0, max: 1, step: .005, pct: 1 },
+      { id: 'tune',     label: 'Tune',     min: -12, max: 12, step: .05, unit: ' st' },
+    ],
+    space: [
+      { id: 'reverb', label: 'Reverb', min: 0, max: 1, step: .005, pct: 1 },
+      { id: 'space',  label: 'Space',  min: 0, max: 1, step: .005, pct: 1 },
+      { id: 'width',  label: 'Width',  min: 0, max: 1, step: .005, pct: 1 },
+    ],
+    system: [
+      { id: 'octave',    label: 'Octave',    min: -2,  max: 2,   step: 1, unit: ' oct', int: 1 },
+      { id: 'transpose', label: 'Transpose', min: -12, max: 12,  step: 1, unit: ' st',  int: 1 },
+      { id: 'master',    label: 'Master',    min: 0,   max: 1.5, step: .01, pct: 1 },
+    ],
+  };
+  const DEF = { master: .9, brightness: .5, decay: .5, hardness: .5, body: .5, body_q: .5, metallic: .5,
+                humanize: .2, tune: 0, reverb: .2, space: .5, width: .8, octave: 0, transpose: 0 };
+
+  /* ---- helpers (same bridge pattern as the other editor pages) --------- */
+
+  const $ = (s) => document.querySelector(s);
+  const num = (v, d) => { const n = Number(v); return Number.isFinite(n) ? n : d; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+  const status = (s) => { $('#status').textContent = s; };
+
+  const idx = {};
+  const state = { program: 0, sel: -1 };
+  const sliders = {};
+  let ready = false;
+
+  function paramIndex(id) {
+    if (!ready) return undefined;
+    if (idx[id] !== undefined) return idx[id];
+    let p = null;
+    if (typeof vibe.byId === 'function') p = vibe.byId(id);
+    if (!p) {
+      const list = vibe.params || [];
+      if (Array.isArray(list)) p = list.find((x) => x && x.id === id);
+      else for (const k of Object.keys(list)) if (list[k] && list[k].id === id) { p = list[k]; break; }
+    }
+    if (p && p.i !== undefined) idx[id] = Number(p.i);
+    else if (p && Array.isArray(vibe.params)) idx[id] = vibe.params.indexOf(p);
+    return idx[id];
+  }
+  function setParam(id, value) {
+    const i = paramIndex(id);
+    if (i !== undefined && Number.isFinite(i)) vibe.set(i, value);
+  }
+  function paramValue(values, id, fallback) {
+    const i = paramIndex(id);
+    if (i === undefined || !values) return fallback;
+    const v = values[i];
+    return v === undefined ? fallback : num(v, fallback);
+  }
+
+  /* notes: the bridge's note call is feature-detected, because its exact name
+     is the one thing this page cannot check without the host */
+  function sendNote(note, vel, down) {
+    if (!ready) return false;
+    if (down && typeof vibe.noteOn === 'function') { vibe.noteOn(note, vel); return true; }
+    if (!down && typeof vibe.noteOff === 'function') { vibe.noteOff(note); return true; }
+    if (typeof vibe.note === 'function') { vibe.note(note, down ? vel : 0, down); return true; }
+    return false;
+  }
+
+  /* ---- UI --------------------------------------------------------------- */
+
+  const colours = { voice: '--voice', body: '--body', space: '--space', system: '--system' };
+
+  function fmt(spec, v) {
+    if (spec.pct) return Math.round(v * 100) + '%';
+    if (spec.int) return Math.round(v) + spec.unit;
+    return v.toFixed(2) + (spec.unit || '');
+  }
+
+  function buildSliders() {
+    for (const group of Object.keys(SPECS)) {
+      const box = $('#s-' + group);
+      for (const spec of SPECS[group]) {
+        const card = el('div', 'sl');
+        card.style.setProperty('--c', 'var(' + colours[group] + ')');
+        const top = el('div', 'top2');
+        const label = el('label', null, spec.label);
+        const out = el('output', null, fmt(spec, DEF[spec.id]));
+        top.append(label, out);
+        const input = el('input');
+        input.type = 'range'; input.min = String(spec.min); input.max = String(spec.max);
+        input.step = String(spec.step); input.value = String(DEF[spec.id]);
+        input.setAttribute('aria-label', spec.label);
+        const bar = el('div', 'bar'); const fill = el('i'); bar.appendChild(fill);
+        card.append(top, input, bar);
+        box.appendChild(card);
+        const show = (v) => {
+          out.textContent = fmt(spec, v);
+          fill.style.width = ((v - spec.min) / (spec.max - spec.min) * 100).toFixed(1) + '%';
+        };
+        show(DEF[spec.id]);
+        sliders[spec.id] = { input, show, spec };
+        input.addEventListener('input', (e) => {
+          let v = num(e.target.value, DEF[spec.id]);
+          if (spec.int) v = Math.round(v);
+          show(v);
+          setParam(spec.id, v);
+          drawPreview();
+        });
+      }
+    }
+  }
+
+  function buildPrograms() {
+    const box = $('#groups');
+    for (const g of GROUPS) {
+      const col = el('div', 'group');
+      col.appendChild(el('h3', null, g.name));
+      const row = el('div', 'progs');
+      for (const id of g.ids) {
+        const b = el('button', 'prog', PROGRAMS[id]);
+        b.dataset.id = String(id);
+        b.addEventListener('click', () => { setProgram(id, true); });
+        row.appendChild(b);
+      }
+      col.appendChild(row);
+      box.appendChild(col);
+    }
+  }
+
+  function setProgram(p, send) {
+    const np = clamp(Math.round(p), 0, PROGRAMS.length - 1);
+    if (np !== state.program) loadedDesigns = {};   /* belonged to the previous program/patch */
+    state.program = np;
+    state.sel = -1;
+    if (send) {
+      setParam('program', state.program);
+      status('PROGRAM → ' + PROGRAMS[state.program].toUpperCase());
+      /* clicking a factory program loads the factory patch in the firmware,
+         which clears that program's pad designs - re-send the ones kept
+         here so the designer workflow is unchanged. (Device-side loads
+         do not come through here with send=true, so a loaded user patch's
+         own designs are never overwritten by this.) */
+      const m = designs[state.program] || {};
+      for (const pad of Object.keys(m)) if (m[pad]) sendSlot(state.program, Number(pad), m[pad]);
+    }
+    for (const b of document.querySelectorAll('.prog')) b.classList.toggle('on', Number(b.dataset.id) === state.program);
+    buildPlay();
+    buildGm();
+    drawPreview();
+  }
+
+  /* ---- playing surface ------------------------------------------------- */
+
+  const held = new Map();     // pointerId -> note
+
+  function press(node, note, vel) {
+    node.classList.add('hit');
+    if (!sendNote(note, vel, true)) status('NO NOTE CALL ON THIS HOST · USE THE PADS / MIDI');
+  }
+  function release(node, note) {
+    node.classList.remove('hit');
+    sendNote(note, 0, false);
+  }
+
+  function bindHold(node, note, vel, onDown) {
+    node.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      node.setPointerCapture && node.setPointerCapture(e.pointerId);
+      held.set(e.pointerId, note);
+      if (onDown) onDown();
+      press(node, note, vel);
+    });
+    const up = (e) => {
+      if (!held.has(e.pointerId)) return;
+      held.delete(e.pointerId);
+      release(node, note);
+    };
+    node.addEventListener('pointerup', up);
+    node.addEventListener('pointercancel', up);
+  }
+
+  const KEYMAP_PADS = '1234qwerasdfzxcv';
+  const KEYMAP_PIANO = 'awsedftgyhujkolp;';   // C C# D D# E F F# G G# A A# B C C# D D# E
+  const nodesByKey = {};
+
+  function buildPlay() {
+    const p = state.program;
+    const box = $('#play');
+    box.textContent = '';
+    for (const k of Object.keys(nodesByKey)) delete nodesByKey[k];
+
+    if (IS_PAD(p)) {
+      $('#play-title').textContent = 'Pads · ' + curPatchName();
+      $('#play-hint').textContent = 'the 16 device pads, notes 84–99 · click, touch or press 1 2 3 4 / Q W E R / A S D F / Z X C V';
+      const grid = el('div', 'pads');
+      const names = padNames(p), notes = padNotes(p);
+      // hardware pad 1 is bottom-left: show the top row last so the grid reads like the device
+      const order = [12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3];
+      for (const i of order) {
+        const pad = el('div', 'pad');
+        pad.append(el('b', null, padInstrumentName(i)), el('small', null, 'NOTE ' + notes[i] + ' · ' + KEYMAP_PADS[i].toUpperCase()));
+        const down = () => { selectPad(i); };
+        bindHold(pad, notes[i], 100, down);
+        nodesByKey[KEYMAP_PADS[i]] = { node: pad, note: notes[i], down };
+        pad.dataset.pad = String(i);
+        if (designFor(i)) pad.classList.add('edited');
+        if (state.sel === i) pad.classList.add('sel');
+        grid.appendChild(pad);
+      }
+      box.appendChild(grid);
+      refreshTools();
+    } else {
+      refreshTools();
+      const root = ROOT[p] || 60;
+      $('#play-title').textContent = 'Keyboard · ' + curPatchName();
+      $('#play-hint').textContent = 'device keys and MIDI notes play pitches · two octaves from note ' + root + ' · click and hold (vibraphone sustains while held) · keys A W S E D F T G Y H U J';
+      const keys = el('div', 'keys');
+      const black = new Set([1, 3, 6, 8, 10]);
+      const whites = [];
+      for (let k = 0; k <= 24; k++) if (!black.has(k % 12)) whites.push(k);
+      const wPct = 100 / whites.length;
+      let wi = 0;
+      for (let k = 0; k <= 24; k++) {
+        const note = root + k;
+        const isBlack = black.has(k % 12);
+        const key = el('div', 'key ' + (isBlack ? 'b' : 'w'));
+        if (isBlack) key.style.left = (wi * wPct - 1.6).toFixed(2) + '%';
+        else { if (k % 12 === 0) key.textContent = 'C' + (Math.floor(note / 12) - 1); wi++; }
+        bindHold(key, note, 100);
+        if (k < KEYMAP_PIANO.length) nodesByKey[KEYMAP_PIANO[k]] = { node: key, note };
+        keys.appendChild(key);
+      }
+      // white keys first in the DOM keeps the flex row clean; black keys sit on top
+      [...keys.querySelectorAll('.key.b')].forEach((b) => keys.appendChild(b));
+      box.appendChild(keys);
+    }
+  }
+
+  function gmEdited(n) {
+    const lk = gmLink(state.program);
+    for (let i = 0; i < 16; i++) if (designFor(i) && lk[i].indexOf(n) >= 0) return true;
+    return false;
+  }
+
+  function buildGm() {
+    const p = state.program;
+    const panel = $('#gm-panel');
+    panel.style.display = IS_PAD(p) ? '' : 'none';
+    if (!IS_PAD(p)) return;
+    const box = $('#gm');
+    box.textContent = '';
+    for (let n = 35; n <= 81; n++) {
+      const alt = (p === 4 && WOOD_GM[n]) || (p === 6 && SALSA_GM[n]) || (p === 16 && FOLK_GM[n]);
+      const name = alt || GM_NAMES[n];
+      const k = el('div', 'gmk' + (alt ? ' alt' : '') + (name ? '' : ' off') + (gmEdited(n) ? ' ed' : ''));
+      k.append(el('b', null, String(n)), el('span', null, name || 'no voice'));
+      if (name) bindHold(k, n, 100);
+      box.appendChild(k);
+    }
+    $('#gm-legend').textContent = p === 4
+      ? 'Green names are Wood Perc voices that replace the drum sounds; the rest sound as in General MIDI. The pad grid above is notes 84–99.'
+      : p === 6
+      ? 'Green names are Salsa voices that replace drum-kit sounds (cascara, timbale rim shots, bongo bell, campana); the rest are General MIDI. The pad grid above is notes 84–99.'
+      : p === 16
+      ? 'Green names are Folk voices that replace the drum-kit sounds with bodhrán, bones, spoons, tabor, cajón and the rest; the pad grid above is notes 84–99.'
+      : 'Every note from 35 to 81 has a voice. The pad grid above is notes 84–99 and is the same on the device pads. A green outline means you have designed the pad that plays this note.';
+  }
+
+  const keysDown = new Set();
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (/^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '') &&
+        document.activeElement.type !== 'range') return;
+    const k = e.key.toLowerCase();
+    const t = nodesByKey[k];
+    if (!t || keysDown.has(k)) return;
+    keysDown.add(k);
+    if (t.down) t.down();
+    press(t.node, t.note, 100);
+  });
+  window.addEventListener('keyup', (e) => {
+    const k = e.key.toLowerCase();
+    const t = nodesByKey[k];
+    if (!t || !keysDown.has(k)) return;
+    keysDown.delete(k);
+    release(t.node, t.note);
+  });
+  window.addEventListener('blur', () => {
+    for (const k of keysDown) { const t = nodesByKey[k]; if (t) release(t.node, t.note); }
+    keysDown.clear();
+  });
+
+  /* ---- tone preview ---------------------------------------------------- */
+
+  function val(id) { return sliders[id] ? num(sliders[id].input.value, DEF[id]) : DEF[id]; }
+
+  function drawPreview() {
+    const c = $('#preview'), g = c.getContext('2d');
+    const w = c.width, h = c.height;
+    const css = getComputedStyle(document.documentElement);
+    const col = (n) => css.getPropertyValue(n).trim();
+    const bright = 0.3 + 1.4 * val('brightness');
+    const ds = 0.25 + 1.5 * val('decay');
+    const hard = clamp(val('hardness') * 0.6 + 0.4, 0, 1);       // a typical vel 0.8 hit
+    const metal = 0.5 + val('metallic');
+    const up = clamp(bright * (0.6 + 0.8 * hard) * metal, 0, 3);
+    const p = state.program;
+
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = '#131313'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#262626'; g.lineWidth = 1;
+    for (let i = 1; i < 10; i++) { const x = i * w / 10; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+
+    const m = MODAL[p];
+    if (m) {
+      /* partials on a log frequency axis, height = amplitude, width = ring time */
+      const maxR = m.r[m.r.length - 1];
+      const lx = (r) => 40 + (Math.log(r) / Math.log(maxR * 1.25)) * (w - 80);
+      g.font = '700 12px ui-monospace, Consolas, monospace';
+      let tmax = 0;
+      m.r.forEach((r, i) => { tmax = Math.max(tmax, m.t[i] * ds); });
+      m.r.forEach((r, i) => {
+        const a = clamp(m.a[i] * (i ? up : 1), 0, 3) / 3;
+        const x = lx(r), top = h - 34 - a * (h - 70);
+        const t60 = m.t[i] * ds;
+        g.strokeStyle = col('--voice'); g.lineWidth = 3 + 9 * clamp(t60 / tmax, 0, 1);
+        g.lineCap = 'round';
+        g.beginPath(); g.moveTo(x, h - 34); g.lineTo(x, top); g.stroke();
+        g.fillStyle = col('--ink');
+        g.textAlign = 'center';
+        g.fillText('×' + r, x, h - 14);
+        g.fillStyle = col('--dim');
+        g.fillText(t60.toFixed(1) + ' s', x, top - 8);
+      });
+      $('#pv-note').textContent = PROGRAMS[p] + ': ' + m.r.length +
+        ' modes · stem height = level, stem thickness = ring time (T60).';
+    } else {
+      /* kits and percussion: the amplitude envelope of a typical hit */
+      const t60 = (p === 0 || p === 1 || p === 2 ? 0.45 : 0.5) * ds;
+      const span = Math.max(0.3, t60 * 1.2);
+      g.beginPath();
+      for (let x = 0; x <= w; x++) {
+        const t = x / w * span;
+        const e = Math.pow(10, -3 * t / t60);               // -60 dB at T60
+        const y = h - 24 - e * (h - 60);
+        if (x === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      }
+      g.strokeStyle = col('--voice'); g.lineWidth = 3; g.stroke();
+      g.lineTo(w, h - 24); g.lineTo(0, h - 24); g.closePath();
+      g.fillStyle = 'rgba(102,200,255,.14)'; g.fill();
+      g.fillStyle = col('--dim'); g.font = '700 12px ui-monospace, Consolas, monospace'; g.textAlign = 'left';
+      g.fillText('0', 8, h - 8);
+      g.textAlign = 'right';
+      g.fillText(span.toFixed(2) + ' s', w - 8, h - 8);
+      $('#pv-note').textContent = PROGRAMS[p] + ': decay envelope of a typical hit, ' +
+        'T60 ≈ ' + t60.toFixed(2) + ' s. Brightness, Hardness and Metallic shape the cymbal and noise layers.';
+    }
+  }
+
+  /* ---- bridge ----------------------------------------------------------- */
+
+  let lastValues = null;   /* newest parameter snapshot (for JSON export of the current patch) */
+
+  function applyValues(values) {
+    if (!values) return;
+    lastValues = values;
+    const prog = Math.round(paramValue(values, 'program', state.program));
+    if (prog !== state.program) setProgram(prog, false);
+    for (const id of Object.keys(sliders)) {
+      const s = sliders[id];
+      if (document.activeElement === s.input) continue;
+      const v = paramValue(values, id, DEF[id]);
+      s.input.value = String(v);
+      s.show(v);
+    }
+    $('#live').textContent = 'online · ' + curPatchName();
+    $('#live').classList.add('live');
+    drawPreview();
+  }
+
+  $('#defaults').addEventListener('click', () => {
+    const d = DEFAULTS[state.program];
+    DEFAULT_IDS.forEach((id, i) => {
+      setParam(id, d[i]);
+      const s = sliders[id];
+      if (s) { s.input.value = String(d[i]); s.show(d[i]); }
+    });
+    status(PROGRAMS[state.program].toUpperCase() + ' · FACTORY CONTROLS LOADED');
+    drawPreview();
+  });
+
+  /* ====================== DRUM DESIGNER ================================== */
+
+  const CYM_OPTS = [[0, 'Closed hat'], [1, 'Open hat'], [2, 'Crash'], [3, 'Ride'], [4, 'Splash'], [5, 'China']];
+  const MATERIAL_OPTS = [[0, 'Steel drum'], [1, 'Handpan'], [2, 'Tongue drum'], [3, 'Marimba'], [4, 'Vibraphone'],
+    [5, 'Glockenspiel'], [6, 'Tubular bell'], [7, 'Cowbell'], [8, 'Triangle'], [9, 'Agogo'], [10, 'Wood block'],
+    [11, 'Log / slit drum'], [12, 'Timbale shell'], [13, 'Gong'], [14, 'Xylophone']];
+  const MEMB_OPTS = [[0, 'Conga open'], [1, 'Conga slap'], [2, 'Conga mute'], [3, 'Bongo'], [4, 'Tom'],
+    [5, 'Cajon bass'], [6, 'Cajon slap'], [7, 'Cajon tap'], [8, 'Timbale'], [9, 'Timbale rim shot'], [10, 'Timpani'],
+    [11, 'Frame drum']];
+  const CUICA_OPTS = [[0, 'Open'], [1, 'Mute']];
+
+
+  /* ---- geometry model: a JS port of pd_geometry.h, so the dialog can show what the firmware will derive ---- */
+  const SHAPES = [[0, 'Cylinder (drum shell)'], [1, 'Box (cajon)'], [2, 'Bell'], [3, 'Bar'], [4, 'Tube']];
+  const SHAPE_C = ['SHAPE_CYLINDER', 'SHAPE_BOX', 'SHAPE_BELL', 'SHAPE_BAR', 'SHAPE_TUBE'];
+  const MATERIALS = [[0, 'Maple'], [1, 'Birch'], [2, 'Mahogany'], [3, 'Oak'], [4, 'Steel'], [5, 'Brass'], [6, 'Aluminium'], [7, 'Acrylic']];
+  const MATERIAL_C = ['MATERIAL_MAPLE', 'MATERIAL_BIRCH', 'MATERIAL_MAHOGANY', 'MATERIAL_OAK', 'MATERIAL_STEEL', 'MATERIAL_BRASS', 'MATERIAL_ALUMINIUM', 'MATERIAL_ACRYLIC'];
+  const MAT = [ // bright, Q, t60, partial stretch
+    [1.00, 1.0, 1.00, 1.00], [1.10, 0.9, 0.90, 1.00], [0.80, 1.1, 1.15, 1.00], [0.95, 1.0, 0.85, 1.00],
+    [1.50, 1.8, 2.00, 1.08], [1.35, 1.6, 1.80, 1.06], [1.40, 1.5, 1.50, 1.05], [1.20, 0.7, 0.80, 1.00]];
+  const RATIOS = [[1, 1.59, 2.14], [1, 1.90, 2.80], [1, 2.30, 3.80], [1, 2.76, 5.40], [1, 2.05, 3.10]];
+
+  function geomCalc(g0) {
+    const c01 = (v) => clamp(num(v, 0), 0, 1);
+    const g = {
+      shape: SHAPES.some((x) => x[0] === Math.round(g0.shape)) ? Math.round(g0.shape) : 0,
+      material: MATERIALS.some((x) => x[0] === Math.round(g0.material)) ? Math.round(g0.material) : 0,
+      w: clamp(num(g0.w, 30), 1, 200), h: clamp(num(g0.h, 40), 1, 200), d: clamp(num(g0.d, 30), 1, 200),
+      wall: clamp(num(g0.wall, 8), 0, 30), tension: c01(g0.tension), damping: c01(g0.damping), strike: c01(g0.strike),
+      wires: c01(g0.wires)
+    };
+    const m = MAT[g.material];
+    const area = Math.max(1, g.w * g.h), vol = Math.max(1, g.w * g.h * g.d);
+    const pitch = (7000 * Math.sqrt(g.tension + 0.05)) / Math.sqrt(area);
+    const avg = (g.w + g.h + g.d) / 3;
+    const r = RATIOS[g.shape];
+    return {
+      pitch,
+      body: clamp(12000 / Math.sqrt(vol), 60, 1200),
+      t60: (0.10 + avg * 0.02 * (1 - g.damping)) * m[2],
+      bright: ((0.3 + g.tension) / (1 + g.wall * 0.15)) * m[0],
+      attack: 0.3 + 0.7 * Math.abs(g.strike - 0.5) * 2,
+      slap: g.tension * (1 - g.damping) + 0.5 * g.wires,
+      wires: g.wires,
+      q: (0.5 + (1 - g.damping) * 5) * m[1],
+      modes: [pitch * r[0], pitch * (1 + (r[1] - 1) * m[3]), pitch * (1 + (r[2] - 1) * m[3])]
+    };
+  }
+
+  /* starting points: [name, shape, material, w, h, d, wall, tension, damping, strike] */
+  const GEO_PRESETS = [
+    ['Tumba (low conga)', 0, 0, 28, 75, 28, 8, .62, .45, .5], ['Conga', 0, 0, 25.4, 60, 25.4, 8, .744, .5, .5],
+    ['Quinto (high conga)', 0, 0, 20, 50, 20, 8, .81, .5, .5], ['Bongo, large', 0, 0, 19, 20, 19, 5, .85, .55, .5],
+    ['Bongo, small', 0, 0, 17, 17, 17, 5, .89, .55, .5], ['Timbale', 0, 5, 16, 14, 16, 2, .95, .35, .5],
+    ['Snare, 14 inch', 0, 1, 35, 13, 35, 6, .32, .3, .5], ['Tom, 12 inch', 0, 0, 30, 30, 30, 7, .42, .4, .5],
+    ['Floor tom, 16 inch', 0, 0, 40, 40, 40, 8, .28, .4, .5], ['Kick, 22 inch', 0, 0, 56, 46, 56, 10, .11, .7, .5],
+    ['Cajon', 1, 3, 30, 48, 30, 12, .19, .5, .5], ['Djembe', 0, 2, 33, 60, 33, 12, .86, .45, .5],
+    ['Steel bell', 2, 4, 12, 10, 12, 3, .8, .1, .5]
+  ];
+  const geoFromPreset = (p) => ({ shape: p[1], material: p[2], w: p[3], h: p[4], d: p[5], wall: p[6], tension: p[7], damping: p[8], strike: p[9], wires: 0 });
+  const GEO_DEFAULT = () => geoFromPreset(GEO_PRESETS[1]);
+
+  /* ---- physical cymbal model: a JS port of pd_cym_calculate in pd_geometry.h ---- */
+  const CYM_PROFILES = [[0, 'Hi-hat closed'], [1, 'Hi-hat open'], [2, 'Crash'], [3, 'Ride'], [4, 'Splash'], [5, 'China']];
+  const CYM_PROFILE_C = ['CYMBAL_PROFILE_HIHAT_CLOSED', 'CYMBAL_PROFILE_HIHAT_OPEN', 'CYMBAL_PROFILE_CRASH', 'CYMBAL_PROFILE_RIDE', 'CYMBAL_PROFILE_SPLASH', 'CYMBAL_PROFILE_CHINA'];
+  const CYM_MATERIALS = [[0, 'B20 bronze'], [1, 'B8 bronze'], [2, 'Brass'], [3, 'Nickel silver']];
+  const CYM_MATERIAL_C = ['CYM_MAT_B20', 'CYM_MAT_B8', 'CYM_MAT_BRASS', 'CYM_MAT_NICKEL'];
+  const CYMMAT = [[1.00, 1.00, 1.00], [0.95, 0.88, 0.95], [1.12, 0.80, 1.10], [1.05, 0.95, 1.05]];
+  const CYMBASE = [
+    { diameter: 35, thickness: 1.0, fMul: 1.00, midT60: 0.06, hiT60: 0.05, bright: 0.55, metal: 0.55, noise: 0.25, tick: 0.60, ping: 0.00 },
+    { diameter: 35, thickness: 1.0, fMul: 1.00, midT60: 0.90, hiT60: 0.60, bright: 0.55, metal: 0.55, noise: 0.25, tick: 0.60, ping: 0.00 },
+    { diameter: 42, thickness: 1.2, fMul: 1.20, midT60: 2.60, hiT60: 1.80, bright: 0.55, metal: 0.55, noise: 0.30, tick: 0.70, ping: 0.00 },
+    { diameter: 50, thickness: 1.4, fMul: 1.00, midT60: 3.20, hiT60: 1.30, bright: 0.50, metal: 0.60, noise: 0.15, tick: 0.50, ping: 0.65 },
+    { diameter: 25, thickness: 0.8, fMul: 1.60, midT60: 1.10, hiT60: 0.70, bright: 0.65, metal: 0.55, noise: 0.30, tick: 0.70, ping: 0.00 },
+    { diameter: 45, thickness: 1.2, fMul: 0.80, midT60: 1.90, hiT60: 1.20, bright: 0.45, metal: 0.50, noise: 0.40, tick: 0.80, ping: 0.00 },
+  ];
+
+  function cymCalc(c0) {
+    const c = {
+      profile: CYM_PROFILES.some((x) => x[0] === Math.round(c0.profile)) ? Math.round(c0.profile) : 2,
+      material: CYM_MATERIALS.some((x) => x[0] === Math.round(c0.material)) ? Math.round(c0.material) : 0,
+      diameter: clamp(num(c0.diameter, 42), 10, 80),
+      thickness: clamp(num(c0.thickness, 1.2), .3, 4),
+      bell: clamp(num(c0.bell, .5), 0, 1),
+      wash: clamp(num(c0.wash, .5), 0, 1),
+      strike: clamp(num(c0.strike, .5), 0, 1)
+    };
+    const b = CYMBASE[c.profile], m = CYMMAT[c.material];
+    const sizeRel = c.diameter / b.diameter;
+    const thickRel = c.thickness / b.thickness;
+    const sizeT = sizeRel * Math.sqrt(sizeRel);
+    const washT = 0.55 + 0.90 * c.wash;
+    const edge = 0.85 + 0.30 * c.strike;
+    const bell = clamp(c.bell + (0.5 - c.strike) * 0.35, 0, 1);
+    return {
+      fMul: b.fMul / sizeRel * (0.92 + 0.16 * thickRel),
+      midT60: b.midT60 * sizeT * washT * (1 / Math.sqrt(thickRel)) * (0.90 + 0.20 * c.strike),
+      hiT60: b.hiT60 * sizeT * washT * (1 / thickRel) * (0.90 + 0.20 * c.strike),
+      bright: clamp(b.bright * m[0] * (0.75 + 0.30 * thickRel) * edge, .05, 1.5),
+      metal: clamp(b.metal * m[2] * (0.65 + 0.50 * (1 - c.wash)) * (0.95 + 0.10 * (1 - c.strike)), .05, 1.5),
+      noise: clamp(b.noise * (0.45 + 0.90 * c.wash) * (0.70 + 0.50 * c.strike) * (0.80 + 0.20 / thickRel), .02, 1),
+      tick: clamp(b.tick * (0.70 + 0.40 * thickRel) * (0.80 + 0.40 * (1 - c.strike)), .05, 1),
+      ping: clamp(b.ping * m[2] * (0.20 + 1.30 * bell) * (1 - 0.40 * c.wash), 0, 1)
+    };
+  }
+
+  /* ---- physical instrument browser ------------------------------------- */
+  const PG = (shape, material, w, h, d, wall, tension, damping, strike, wires) =>
+    ({ shape, material, w, h, d, wall, tension, damping, strike, wires: wires || 0 });
+  const PC = (profile, material, diameter, thickness, bell, wash, strike) =>
+    ({ profile, material, diameter, thickness, bell, wash, strike });
+
+  const DRUM_ITEMS = [
+    { id: 'kick', name: 'Kick Drum', pan: 0, geo: PG(0, 0, 56, 46, 56, 10, .11, .70, .5),
+      desc: 'A large, slack cylinder. The big air volume gives a deep fundamental and a long shell resonance; high damping keeps the front head under control.' },
+    { id: 'snare', name: 'Snare Drum', pan: .05, geo: PG(0, 1, 35, 13, 35, 6, .32, .30, .5, .75),
+      desc: 'A shallow birch shell with snare wires. Head tension tunes the drum, the wires add a sympathetic buzz, and the shell colours the body.' },
+    { id: 'snare_deep', name: 'Deep Snare', pan: .05, geo: PG(0, 2, 35, 20, 35, 8, .30, .42, .5, .55),
+      desc: 'A deeper mahogany shell: lower and warmer than a standard snare, with a looser wire response.' },
+    { id: 'tom', name: 'Rack Tom', pan: -.2, geo: PG(0, 0, 30, 30, 30, 7, .42, .40, .5),
+      desc: 'A medium maple tom. Tension sets the pitch, damping shortens the ring, and the shell adds a rounded body.' },
+    { id: 'floor_tom', name: 'Floor Tom', pan: .3, geo: PG(0, 0, 40, 40, 40, 8, .28, .45, .5),
+      desc: 'A big, loose floor tom. The wide head and deep shell push the fundamental down and let it ring.' },
+    { id: 'timbale', name: 'Timbale', pan: .35, geo: PG(0, 5, 16, 14, 16, 2, .95, .35, .5),
+      desc: 'A small brass-shell timbale: very tight heads and a thin shell give a cutting, bright crack.' },
+    { id: 'conga', name: 'Conga', pan: .15, geo: PG(0, 2, 25.4, 60, 25.4, 8, .744, .50, .5),
+      desc: 'A tall mahogany conga. The long shell supports the open tone; strike closer to the edge for more slap.' },
+    { id: 'bongo', name: 'Bongo', pan: -.35, geo: PG(0, 2, 19, 20, 19, 5, .85, .55, .5),
+      desc: 'A small, tightly tuned bongo. Short shell, high head tension, quick decay.' },
+    { id: 'djembe', name: 'Djembe', pan: -.05, geo: PG(0, 2, 33, 60, 33, 12, .86, .45, .5),
+      desc: 'A goblet-shaped hand drum with a very tight head: bright slaps over a deep, resonant body.' },
+    { id: 'cajon', name: 'Cajon', pan: 0, geo: PG(1, 3, 30, 48, 30, 12, .19, .50, .5, .15),
+      desc: 'A wooden box played as a drum. The thin front panel is the head; the internal wires add the snare-like buzz.' },
+    { id: 'frame', name: 'Frame Drum', pan: .05, geo: PG(0, 1, 40, 8, 40, 5, .55, .55, .5),
+      desc: 'A wide, shallow frame drum. The broad head is lower and rounder than a tom, with a soft, airy attack.' },
+  ];
+
+  const METAL_ITEMS = [
+    { id: 'cowbell', name: 'Cowbell', pan: .15, geo: PG(1, 4, 12, 10, 12, 3, .80, .10, .5),
+      desc: 'A welded steel box: two stiff plates make a short, bright clank. Bigger boxes drop the pitch.' },
+    { id: 'triangle', name: 'Triangle', pan: .5, geo: PG(3, 4, 20, 1, 20, 1, .90, .05, .5),
+      desc: 'A thin steel bar bent into a triangle. Very low damping and a high bar mode leave a long, pure ring.' },
+    { id: 'agogo', name: 'Agogo', pan: .3, geo: PG(2, 5, 10, 8, 10, 2, .90, .10, .5),
+      desc: 'A small brass bell. The short, stiff bell shape gives a bright, pitched clank that cuts through the kit.' },
+    { id: 'steel_drum', name: 'Steel Drum', pan: 0, geo: PG(2, 4, 30, 20, 30, 2, .70, .20, .5),
+      desc: 'A hammered steel pan. The tuned notes around the bowl behave like stiff bells: warm fundamental, bright harmonics.' },
+    { id: 'handpan', name: 'Handpan', pan: 0, geo: PG(2, 4, 55, 25, 55, 2, .35, .25, .5),
+      desc: 'A large nitrided-steel shell. Low tension and a big bell give a soft, long, singing tone.' },
+    { id: 'glockenspiel', name: 'Glockenspiel', pan: .4, geo: PG(3, 6, 20, 1, 20, 1, .60, .05, .5),
+      desc: 'A short aluminium bar. Stiff and light, it rings high and clean with very little body.' },
+    { id: 'marimba', name: 'Marimba', pan: -.1, geo: PG(3, 3, 40, 3, 20, 1, .50, .15, .5),
+      desc: 'A wooden bar with a tuned resonator. The soft material damps the highs, leaving a warm, woody fundamental.' },
+    { id: 'vibraphone', name: 'Vibraphone', pan: .2, geo: PG(3, 6, 45, 4, 20, 1, .50, .10, .5),
+      desc: 'An aluminium bar with a long ring. The metal bar keeps the upper modes alive for a shimmering sustain.' },
+    { id: 'bell', name: 'Bell', pan: .1, geo: PG(2, 5, 20, 20, 20, 2, .80, .05, .5),
+      desc: 'A classic brass bell. The bell shape stretches the modes into inharmonic partials and rings for a long time.' },
+    { id: 'crotale', name: 'Crotale', pan: .55, geo: PG(2, 4, 12, 12, 12, 1, .90, .03, .5),
+      desc: 'A tiny, very stiff steel bell: extremely bright, with a long, pure upper ring.' },
+    { id: 'slit_drum', name: 'Slit Drum', pan: 0, geo: PG(1, 3, 40, 20, 25, 6, .30, .40, .5),
+      desc: 'A hollow wooden log with tuned slits. The box modes are short and woody, with a dry knock.' },
+  ];
+
+  const CYM_ITEMS = [
+    { id: 'hihat_closed', name: 'Hi-Hat Closed', pan: .35, cym: PC(0, 0, 35, 1.1, .30, .35, .20),
+      desc: 'Two B20 plates pressed together. The metal is heavily damped, leaving a short, tight chick.' },
+    { id: 'hihat_open', name: 'Hi-Hat Open', pan: .35, cym: PC(1, 0, 35, 1.1, .30, .70, .30),
+      desc: 'The same plates held apart. Wash builds between them and dies away over a second or two.' },
+    { id: 'crash', name: 'Crash', pan: -.3, cym: PC(2, 0, 42, 1.2, .50, .60, .50),
+      desc: 'A medium B20 crash. Large diameter and thin gauge give a wide, lingering wash; the bell adds a little ping.' },
+    { id: 'crash_thin', name: 'Thin Crash', pan: -.25, cym: PC(2, 1, 45, 1.0, .50, .85, .60),
+      desc: 'A thin B8 crash: faster to open, wider and trashier, with a shorter stick attack.' },
+    { id: 'ride', name: 'Ride', pan: .5, cym: PC(3, 0, 50, 1.5, .70, .35, .30),
+      desc: 'A heavy B20 ride. The thick plate stays controlled; the large bell gives a clear, defined ping.' },
+    { id: 'ride_dry', name: 'Dry Ride', pan: .5, cym: PC(3, 1, 50, 1.7, .65, .20, .25),
+      desc: 'A thick, dry ride with very little wash: mostly stick definition and a compact bell.' },
+    { id: 'splash', name: 'Splash', pan: -.35, cym: PC(4, 0, 25, .8, .50, .80, .50),
+      desc: 'A tiny, thin splash. It opens instantly into a bright, short wash and decays quickly.' },
+    { id: 'china', name: 'China', pan: .6, cym: PC(5, 0, 45, 1.2, .40, .70, .50),
+      desc: 'A reversed-profile China. The bent edge and trashy alloy give a dark, explosive wash.' },
+  ];
+
+  const PERC_MATERIALS = [[0, 'Gourd'], [1, 'Wood'], [2, 'Metal'], [3, 'Clay']];
+  const PERC_ITEMS = [
+    { id: 'shaker', name: 'Shaker', model: 'shaker', pan: .4, size: 10, damping: .5, strike: .6, material: 0,
+      desc: 'A closed gourd filled with beads. Size sets the brightness, damping the tail, and strike how hard the beads hit.' },
+    { id: 'cabasa', name: 'Cabasa', model: 'cabasa', pan: .45, size: 8, damping: .4, strike: .6, material: 2,
+      desc: 'A metal-bead cabasa: dense, high-frequency bead noise with a short, scratchy decay.' },
+    { id: 'maracas', name: 'Maracas', model: 'maracas', pan: -.4, size: 12, damping: .5, strike: .6, material: 0,
+      desc: 'A pair of gourd maracas. The larger the gourd, the lower and softer the bead noise.' },
+    { id: 'guiro', name: 'Guiro', model: 'guiro', pan: .3, size: 30, damping: .4, strike: .6, material: 0,
+      desc: 'A notched gourd scraped with a stick. Size and damping change the tick spacing and the scrape length.' },
+    { id: 'cuica', name: 'Cuica', model: 'cuica', pan: .2, size: 30, damping: .4, strike: .7, material: 1,
+      desc: 'A friction drum: a stick through the skin is rubbed to make the skin glide up in pitch. Damping shortens the slide.' },
+    { id: 'whistle', name: 'Samba Whistle', model: 'whistle', pan: 0, size: 20, damping: .3, strike: .6, material: 1,
+      desc: 'A wooden samba whistle. Its pitch is set by the chamber size; damping controls how long the tone holds.' },
+    { id: 'claves', name: 'Claves', model: 'claves', pan: 0, size: 20, damping: .3, strike: .6, material: 1,
+      desc: 'Two hardwood sticks. A clean, dry, pitched click with almost no body.' },
+    { id: 'woodblock_hi', name: 'Wood Block (high)', model: 'woodblock', pan: -.1, size: 15, damping: .4, strike: .6, material: 1,
+      desc: 'A small hollow wood block with a tight, high knock and a short decay.' },
+    { id: 'woodblock_lo', name: 'Wood Block (low)', model: 'woodblock', pan: .1, size: 22, damping: .45, strike: .6, material: 1,
+      desc: 'A larger wood block: lower in pitch and a little rounder than the high block.' },
+    { id: 'clap', name: 'Hand Clap', model: 'clap', pan: 0, size: 20, damping: .5, strike: .6, material: 0,
+      desc: 'A wide band of hand noise built from three quick bursts and a short tail.' },
+    { id: 'slitdrum', name: 'Slit Drum', model: 'slitdrum', pan: 0, size: 40, damping: .4, strike: .6, material: 1,
+      desc: 'A hollow log with tuned slits. The body is woody and dry; larger logs drop the pitch.' },
+  ];
+
+  const PERC_MAT_F = [1.00, 1.10, 1.25, 1.05];
+  function percLow(model, p) {
+    const size = clamp(num(p.size, 20), 2, 80);
+    const damp = clamp(num(p.damping, .5), 0, 1);
+    const strike = clamp(num(p.strike, .5), 0, 1);
+    const mat = Math.round(num(p.material, 0));
+    const matF = PERC_MAT_F[mat] || 1;
+    switch (model) {
+      case 'shaker': { const freq = clamp(65000 / size * matF, 1500, 13000); return { kind: 10, freq, p1: clamp(.05 + .40 * (1 - damp), .05, .9), p2: clamp(.4 + 1.4 * strike * (1 - .4 * damp), .1, 2) }; }
+      case 'cabasa': { const freq = clamp(82000 / size * matF, 2000, 14000); return { kind: 10, freq, p1: clamp(.04 + .25 * (1 - damp), .04, .6), p2: clamp(.6 + 1.2 * strike, .1, 2) }; }
+      case 'maracas': { const freq = clamp(58000 / size * matF, 1200, 12000); return { kind: 10, freq, p1: clamp(.06 + .35 * (1 - damp), .05, .8), p2: clamp(.5 + 1.2 * strike, .1, 2) }; }
+      case 'guiro': { const freq = clamp(70000 / size * matF, 1800, 9000); const ticks = clamp(Math.round(4 + 16 * (size / 40)), 2, 24); return { kind: 13, freq, p1: ticks, p2: clamp(.032 - .018 * (1 - damp), .008, .04) }; }
+      case 'cuica': { const freq = clamp(320 * Math.sqrt(30 / size), 180, 700); return { kind: 15, freq, p1: clamp(.2 + .8 * (1 - damp), .1, 1), p2: strike > .5 ? 1 : 0 }; }
+      case 'whistle': { const freq = clamp(2700 * Math.sqrt(20 / size), 1200, 4500); return { kind: 14, freq, p1: clamp(.08 + .92 * (1 - damp), .05, 1), p2: 0 }; }
+      case 'claves': { const freq = clamp(1600 * Math.sqrt(20 / size), 300, 4500); return { kind: 8, freq, p1: clamp(.05 + .25 * (1 - damp), .03, .5), p2: clamp(.1 + .7 * strike, 0, 1) }; }
+      case 'woodblock': { const freq = clamp(1000 * Math.sqrt(20 / size), 200, 4000); return { kind: 8, freq, p1: clamp(.04 + .20 * (1 - damp), .03, .4), p2: clamp(.1 + .5 * strike, 0, 1) }; }
+      case 'clap': return { kind: 3, freq: 0, p1: 0, p2: 0 };
+      case 'slitdrum': { const freq = clamp(1600 * Math.sqrt(30 / size), 90, 2500); return { kind: 9, freq, p1: 11, p2: clamp(2.2 * (1 - damp), .2, 3) }; }
+      default: { const freq = clamp(1400 * Math.sqrt(20 / size), 200, 4000); return { kind: 8, freq, p1: .08, p2: .2 }; }
+    }
+  }
+  function percDerived(model, p) {
+    const low = percLow(model, p);
+    return { freq: low.freq, decay: low.p1, bright: low.p2, attack: clamp(num(p.strike, .5), 0, 1), kind: low.kind };
+  }
+  const PHYS_LISTS = { drums: DRUM_ITEMS, cymbals: CYM_ITEMS, metals: METAL_ITEMS, percussion: PERC_ITEMS };
+  function physItem(phys) {
+    if (!phys) return null;
+    return (PHYS_LISTS[phys.family] || []).find((x) => x.id === phys.id) || null;
+  }
+  function physName(phys) { const it = physItem(phys); return it ? it.name : null; }
+  function physFamily(phys) { return (phys && PHYS_LISTS[phys.family]) ? phys.family : null; }
+  function physId(phys) { return (phys && phys.id) || null; }
+
+
+  /* what freq / p1 / p2 mean for each voice type (see PDInstr in the firmware) */
+  const KINDS = {
+    1:  { name: 'Kick', c: 'K_KICK', f: { l: 'Pitch', u: 'Hz', min: 30, max: 200, step: 1 },
+          p1: { l: 'Pitch sweep', min: 0, max: 6, step: .05 }, p2: { l: 'Decay', u: 's', min: .1, max: 1.5, step: .01 }, d: [52, 2.2, .45] },
+    2:  { name: 'Snare', c: 'K_SNARE', f: { l: 'Tone', u: 'Hz', min: 100, max: 400, step: 1 },
+          p2: { l: 'Decay', u: 's', min: .08, max: .8, step: .01 }, d: [190, 0, .3] },
+    3:  { name: 'Clap', c: 'K_CLAP', d: [0, 0, 0] },
+    4:  { name: 'Hi-hat closed', c: 'K_HAT_C', d: [0, 0, 0] },
+    5:  { name: 'Hi-hat open', c: 'K_HAT_O', d: [0, 0, 0] },
+    6:  { name: 'Cymbal', c: 'K_CYM', p1: { l: 'Cymbal', opts: CYM_OPTS }, d: [0, 2, 0] },
+    7:  { name: 'Drum skin (Karplus)', c: 'K_SKIN', f: { l: 'Pitch', u: 'Hz', min: 60, max: 800, step: 1 },
+          p1: { l: 'Ring', u: 's', min: .05, max: 1.5, step: .01 }, p2: { l: 'Brightness', min: 0, max: 1, step: .01 }, d: [200, .5, .45] },
+    8:  { name: 'Wood (Karplus)', c: 'K_WOOD', f: { l: 'Pitch', u: 'Hz', min: 200, max: 4000, step: 5 },
+          p1: { l: 'Ring', u: 's', min: .03, max: .6, step: .005 }, p2: { l: 'Brightness', min: 0, max: 1, step: .01 }, d: [1100, .1, .12] },
+    9:  { name: 'Metal / bar (modal)', c: 'K_METAL', f: { l: 'Pitch', u: 'Hz', min: 100, max: 6000, step: 5 },
+          p1: { l: 'Material', opts: MATERIAL_OPTS }, p2: { l: 'Decay x (0 = normal)', min: 0, max: 3, step: .05 }, d: [540, 7, 0] },
+    10: { name: 'Shaker', c: 'K_SHAKER', f: { l: 'Centre', u: 'Hz', min: 2000, max: 12000, step: 50 },
+          p1: { l: 'Decay', u: 's', min: .05, max: 1, step: .01 }, p2: { l: 'Level', min: .1, max: 2, step: .05 }, d: [6000, .2, 1] },
+    12: { name: 'Membrane drum', c: 'K_MEMB', f: { l: 'Pitch', u: 'Hz', min: 60, max: 800, step: 1 },
+          p1: { l: 'Ring', u: 's', min: .1, max: 1.2, step: .01 }, p2: { l: 'Type', opts: MEMB_OPTS }, d: [200, .5, 0] },
+    13: { name: 'Guiro', c: 'K_GUIRO', f: { l: 'Centre', u: 'Hz', min: 2000, max: 8000, step: 50 },
+          p1: { l: 'Ticks', min: 1, max: 24, step: 1 }, p2: { l: 'Tick gap', u: 's', min: .005, max: .05, step: .001 }, d: [4800, 10, .02] },
+    14: { name: 'Whistle', c: 'K_WHISTLE', f: { l: 'Pitch', u: 'Hz', min: 1500, max: 4000, step: 10 },
+          p1: { l: 'Length', u: 's', min: .05, max: 1, step: .01 }, d: [2600, .2, 0] },
+    16: { name: 'Geometry drum (physical model)', c: 'K_GEOM', geo: true, d: [0, 0, 0] },
+    17: { name: 'Physical cymbal (physical model)', c: 'K_GEOM_CYM', cym: true, physOnly: true, d: [0, 0, 0] },
+    15: { name: 'Cuica', c: 'K_CUICA', f: { l: 'Pitch', u: 'Hz', min: 200, max: 600, step: 5 },
+          p1: { l: 'Length', u: 's', min: .1, max: 1, step: .01 }, p2: { l: 'Type', opts: CUICA_OPTS }, d: [330, .5, 0] },
+  };
+
+  const designs = {};          // designs[programId][pad] = { kind, freq, p1, p2, pan, gain }
+  /* Pad designs of the patch currently loaded in the firmware, as posted
+     by it ("physical-drummer-pads"). A copied preset shares its base
+     program with the original, so without this the grid and dialogs kept
+     presenting the factory preset's pads/designs after loading the copy.
+     A browser-side design for the pad wins over this fallback. */
+  let loadedDesigns = {};      // loadedDesigns[pad] = design record (kind != 0 only)
+  let loadedPadNames = {};     // loadedPadNames[pad] = custom pad title from the firmware ("" = none)
+  const STORE = 'pd-designs-v1';
+
+  function loadDesigns() {
+    try {
+      const raw = window.localStorage && window.localStorage.getItem(STORE);
+      if (!raw) return;
+      const o = JSON.parse(raw);
+      if (o && o.designs) Object.assign(designs, o.designs);
+      if (o && typeof o.kitName === 'string') $('#dz-kitname').value = o.kitName;
+    } catch (e) { /* storage may be unavailable */ }
+  }
+  function saveDesigns() {
+    try {
+      if (window.localStorage) window.localStorage.setItem(STORE, JSON.stringify({ designs, kitName: $('#dz-kitname').value }));
+    } catch (e) { /* ignore */ }
+  }
+
+  const designFor = (pad) => (designs[state.program] || {})[pad] || loadedDesigns[pad] || null;
+  function factoryFor(pad) {
+    const a = FACTORY[state.program][pad];
+    return { kind: a[0], freq: a[1], p1: a[2], p2: a[3], pan: a[4], gain: 1 };
+  }
+  const current = (pad) => designFor(pad) || factoryFor(pad);
+  /* What a pad is actually set to right now: its GM instrument when it
+     matches one, else its physical-preset / designer kind name, else the
+     factory pad name. Used for the pad grid labels and the sel-label. */
+  const KIND_SHORT = { 1: 'Kick', 2: 'Snare', 3: 'Clap', 4: 'Closed hat', 5: 'Open hat', 6: 'Cymbal', 7: 'Skin drum', 8: 'Wood', 9: 'Metal', 10: 'Shaker', 11: 'Bar', 12: 'Membrane drum', 13: 'Guiro', 14: 'Whistle', 15: 'Cuica', 16: 'Geometry drum', 17: 'Physical cymbal' };
+  /* Every instrument a pad can be set to, grouped for the picker:
+     GM drums, all factory-kit pad sounds, the Physical Designer presets
+     (geometry drums/metals, cymbals, percussion, geometry starting
+     points) and the raw designer voices. Nothing is ever filtered out:
+     an instrument already used on another pad stays selectable. */
+  let padInstruments = null;
+  function buildPadInstruments() {
+    if (padInstruments) return padInstruments;
+    const out = [];
+    const add = (group, label, design, gmNote) => { out.push({ group, label, design, gmNote: gmNote || 0 }); };
+    for (let n = 35; n <= 81; n++) add('GM drums', GM_NAMES[n], gmDesign(n), n);
+    for (const p of [0, 1, 2, 3, 4, 5, 6, 7, 16]) {
+      const names = padNames(p), fac = FACTORY[p] || [];
+      fac.forEach((a, pad) => add(PROGRAMS[p] + ' pads', names[pad],
+        { kind: a[0], freq: a[1], p1: a[2], p2: a[3], pan: a[4], gain: 1 }));
+    }
+    for (const fam of ['drums', 'metals', 'cymbals', 'percussion']) {
+      for (const item of (PHYS_LISTS[fam] || [])) {
+        const d = physicalDesign(fam, item, {});
+        if (d) add('Physical · ' + fam, item.name, d);
+      }
+    }
+    GEO_PRESETS.forEach((gp) => add('Geometry starting points', gp[0],
+      { kind: 16, freq: 0, p1: 0, p2: 0, pan: 0, gain: 1, geo: geoFromPreset(gp) }));
+    for (const id of Object.keys(KINDS).map(Number).sort((x, y) => x - y)) {
+      const d = KINDS[id].d;
+      const rec = { kind: id, freq: d[0], p1: d[1], p2: d[2], pan: 0, gain: 1 };
+      if (id === 16) rec.geo = GEO_DEFAULT();
+      if (id === 17) rec.cymg = { profile: 2, material: 0, diameter: 42, thickness: 1.2, bell: .5, wash: .5, strike: .5 };
+      add('Designer voices', KINDS[id].name, rec);
+    }
+    padInstruments = out;
+    return out;
+  }
+  function designMatches(a, b) {
+    if (!a || !b || a.kind !== b.kind) return false;
+    const tol = (x, y, t) => Math.abs((x || 0) - (y || 0)) <= t;
+    if (a.kind === 16) {
+      const ga = a.geo || {}, gb = b.geo || {};
+      return ga.shape === gb.shape && ga.material === gb.material &&
+        ['w', 'h', 'd', 'wall', 'tension', 'damping', 'strike', 'wires'].every((k) => tol(ga[k], gb[k], 0.0015));
+    }
+    if (a.kind === 17) {
+      const ca = a.cymg || {}, cb = b.cymg || {};
+      return ca.profile === cb.profile && ca.material === cb.material &&
+        ['diameter', 'thickness', 'bell', 'wash', 'strike'].every((k) => tol(ca[k], cb[k], 0.0015));
+    }
+    return tol(a.freq, b.freq, 0.01) && tol(a.p1, b.p1, 0.0015) && tol(a.p2, b.p2, 0.0015) && tol(a.pan, b.pan, 0.0015);
+  }
+  function instrumentIndexForDesign(d) {
+    if (!d) return -1;
+    const list = buildPadInstruments();
+    for (let i = 0; i < list.length; i++) if (designMatches(list[i].design, d)) return i;
+    return -1;
+  }
+  function derivedPadName(pad) {
+    const d = designFor(pad);
+    if (d) {
+      const gm = gmMatchForDesign(d);
+      if (gm) return GM_NAMES[gm];
+      if (d.phys) { const n = physName(d.phys); if (n) return n; }
+      const idx = instrumentIndexForDesign(d);
+      if (idx >= 0) return buildPadInstruments()[idx].label;
+      return KIND_SHORT[d.kind] || 'Custom';
+    }
+    return padNames(state.program)[pad];
+  }
+  function padInstrumentName(pad) {
+    const d = designFor(pad);
+    const custom = (d && d.name) || loadedPadNames[pad];
+    return custom || derivedPadName(pad);
+  }
+  function cleanPadName(s) {
+    return String(s || '').replace(/[\x00-\x1f:;|]/g, (c) => (c === '\t' ? ' ' : '-')).trim().slice(0, 23);
+  }
+  const near = (a, b) => Math.abs(a - b) < 1e-6;
+  const sameInstr = (a, b) => a.kind === b.kind && near(a.freq, b.freq) && near(a.p1, b.p1) && near(a.p2, b.p2) &&
+    near(a.pan, b.pan) && near(a.gain, b.gain) && near(a.ens || 0, b.ens || 0) && JSON.stringify(a.geo || null) === JSON.stringify(b.geo || null) &&
+    JSON.stringify(a.cymg || null) === JSON.stringify(b.cymg || null) && JSON.stringify(a.phys || null) === JSON.stringify(b.phys || null);
+
+  function commit(pad, d) {
+    const prog = state.program;
+    /* Pad title: an explicit name in d wins ("" clears); otherwise keep
+       the pad's existing custom title. Sent to the firmware (0x75) so it
+       is stored in the patch with the design. */
+    const nm = (d && d.name !== undefined) ? cleanPadName(d.name)
+      : cleanPadName(((designs[prog] || {})[pad] || {}).name || loadedPadNames[pad] || '');
+    if (sameInstr(d, factoryFor(pad))) { if (designs[prog]) delete designs[prog][pad]; }
+    else {
+      designs[prog] = designs[prog] || {};
+      const rec = { kind: d.kind, freq: d.freq, p1: d.p1, p2: d.p2, pan: d.pan, gain: d.gain, ens: num(d.ens, 0) };
+      if (d.kind === 16 && d.geo) rec.geo = Object.assign({}, d.geo);
+      if (d.kind === 17 && d.cymg) rec.cymg = Object.assign({}, d.cymg);
+      if (d.phys) rec.phys = Object.assign({}, d.phys);
+      if (nm) rec.name = nm;
+      designs[prog][pad] = rec;
+    }
+    saveDesigns();
+    delete loadedDesigns[pad];   /* this page's verdict is authoritative now */
+    if (nm) loadedPadNames[pad] = nm; else delete loadedPadNames[pad];
+    sendSlot(prog, pad, designFor(pad));
+    sendFw([0x75, pad, ...encBytes(nm)]);
+    const node = document.querySelector('.pad[data-pad="' + pad + '"]');
+    if (node) node.classList.toggle('edited', !!designFor(pad));
+    refreshTools();
+    buildGm();
+  }
+
+  /* Write one pad's design into the firmware's slot table (dz_* values first, dz_commit last).
+     d = null puts the original factory instrument back. */
+  let commitCounter = 0;
+  function sendSlot(prog, pad, d) {
+    setParam('dz_prog', prog); setParam('dz_pad', pad);
+    setParam('dz_ens', d ? num(d.ens, 0) : 0);
+    if (!d) setParam('dz_kind', 0);
+    else {
+      if (d.kind === 16 && d.geo) {
+        const g = d.geo;
+        setParam('dz_w', g.w); setParam('dz_h', g.h); setParam('dz_d', g.d); setParam('dz_wall', g.wall);
+        setParam('dz_tension', g.tension); setParam('dz_damp', g.damping); setParam('dz_strike', g.strike);
+        setParam('dz_wires', g.wires || 0);
+        setParam('dz_material', g.material); setParam('dz_shape', g.shape);
+      }
+      if (d.kind === 17) {
+        const c = d.cymg || { profile: 2, material: 0, diameter: 42, thickness: 1.2, bell: .5, wash: .5, strike: .5 };
+        setParam('dz_cym_profile', c.profile); setParam('dz_cym_material', c.material);
+        setParam('dz_cym_diam', c.diameter); setParam('dz_cym_thick', c.thickness);
+        setParam('dz_cym_bell', c.bell); setParam('dz_cym_wash', c.wash); setParam('dz_cym_strike', c.strike);
+      }
+      setParam('dz_kind', d.kind); setParam('dz_freq', d.freq); setParam('dz_p1', d.p1);
+      setParam('dz_p2', d.p2); setParam('dz_pan', d.pan); setParam('dz_level', d.gain);
+    }
+    commitCounter = (commitCounter % 999999) + 1;
+    setParam('dz_commit', commitCounter);
+  }
+
+  /* after the bridge is up, push every stored design so the firmware plays them */
+  function syncAllDesigns() {
+    for (const prog of Object.keys(designs)) {
+      const m = designs[prog] || {};
+      for (const pad of Object.keys(m)) if (m[pad]) sendSlot(Number(prog), Number(pad), m[pad]);
+    }
+  }
+
+  function selectPad(i) {
+    state.sel = i;
+    for (const n of document.querySelectorAll('.pad')) n.classList.toggle('sel', Number(n.dataset.pad) === i);
+    refreshTools();
+  }
+  function refreshTools() {
+    const ok = IS_PAD(state.program) && state.sel >= 0;
+    $('#edit-pad').disabled = !ok;
+    $('#phys-pad').disabled = !ok;
+    const gmSel = $('#gm-pad'), gmBtn = $('#gm-pad-set');
+    if (gmSel) {
+      gmSel.disabled = !ok;
+      if (!gmSel.children.length) populateGmPicker(gmSel);   /* every instrument, always */
+      if (ok) {
+        const idx = instrumentIndexForDesign(designFor(state.sel));
+        if (idx >= 0) gmSel.value = String(idx);   /* show what the pad is set to */
+      }
+    }
+    if (gmBtn) gmBtn.disabled = !ok;
+    $('#sel-label').textContent = !IS_PAD(state.program) ? 'the designers are for the drum and percussion programs'
+      : state.sel < 0 ? 'select a pad, then press edit'
+      : 'pad ' + (state.sel + 1) + ' · ' + padInstrumentName(state.sel) + ' · note ' + (PAD_BASE + state.sel) +
+        (designFor(state.sel) ? ' · edited' : '');
+  }
+
+  /* ---- dialog ---- */
+
+  const dzMsg = (t) => { $('#dz-msg').textContent = t; };
+
+  function fieldRow(spec, value, onChange) {
+    const row = el('div', 'dz-row');
+    row.appendChild(el('label', null, spec.l + (spec.u ? ' (' + spec.u + ')' : '')));
+    if (spec.opts) {
+      const sel = el('select');
+      for (const [v, name] of spec.opts) { const o = el('option', null, name); o.value = String(v); sel.appendChild(o); }
+      sel.value = String(Math.round(value));
+      sel.addEventListener('change', () => onChange(Number(sel.value)));
+      row.appendChild(sel);
+      return row;
+    }
+    const range = el('input'); range.type = 'range';
+    const num = el('input'); num.type = 'number';
+    for (const n of [range, num]) { n.min = String(spec.min); n.max = String(spec.max); n.step = String(spec.step); n.value = String(value); }
+    const set = (v, fromNum) => {
+      v = clamp(num_(v, value), spec.min, spec.max);
+      if (!fromNum) num.value = String(+v.toFixed(4)); else range.value = String(v);
+      onChange(v);
+    };
+    range.addEventListener('input', () => set(range.value, false));
+    num.addEventListener('change', () => set(num.value, true));
+    row.append(range, num);
+    return row;
+  }
+  const num_ = (v, d) => { const n = Number(v); return Number.isFinite(n) ? n : d; };
+
+  function renderDesigner() {
+    const pad = state.sel;
+    const d = Object.assign({}, current(pad));
+    if (d.geo) d.geo = Object.assign({}, d.geo);
+    const k = KINDS[d.kind] || KINDS[12];
+    $('#dz-sub').textContent = curPatchName() + ' · pad ' + (pad + 1) + ' · note ' + (PAD_BASE + pad) +
+      ' · factory: ' + padNames(state.program)[pad] + (designFor(pad) ? ' · edited' : '');
+    const sel = $('#dz-kind');
+    sel.textContent = '';
+    for (const id of Object.keys(KINDS)) {
+      if (KINDS[id].physOnly && Number(id) !== d.kind) continue;   /* physical cymbals live in the Physical Designer */
+      const o = el('option', null, KINDS[id].name); o.value = id; sel.appendChild(o);
+    }
+    sel.value = String(d.kind in KINDS ? d.kind : 12);
+
+    const box = $('#dz-fields');
+    box.textContent = '';
+    const upd = (key) => (v) => { d[key] = v; commit(pad, d); refreshSub(); };
+    if (k.cym) box.appendChild(el('p', 'dz-note', 'This pad is a physical cymbal. Diameter, alloy, bell and wash are edited in the Physical Designer.'));
+    if (k.geo) {
+      if (!d.geo) d.geo = GEO_DEFAULT();
+      const out = el('div', 'geo-out');
+      const cells = {};
+      for (const [key, label] of [['pitch', 'Pitch Hz'], ['body', 'Body resonance Hz'], ['t60', 'Decay time s'], ['bright', 'Brightness'],
+        ['attack', 'Attack'], ['q', 'Body Q'], ['slap', 'Slap'], ['wires', 'Wire noise'], ['modes', 'Modes Hz']]) {
+        const c = el('div'); c.append(el('small', null, label)); cells[key] = el('b', null, '-'); c.append(cells[key]); out.appendChild(c);
+      }
+      const refreshOut = () => {
+        const r = geomCalc(d.geo);
+        cells.pitch.textContent = r.pitch.toFixed(1); cells.body.textContent = r.body.toFixed(1);
+        cells.t60.textContent = (r.t60).toFixed(2); cells.bright.textContent = r.bright.toFixed(2);
+        cells.attack.textContent = r.attack.toFixed(2); cells.q.textContent = r.q.toFixed(2);
+        cells.slap.textContent = r.slap.toFixed(2); cells.wires.textContent = Math.round(r.wires * 100) + '%';
+        cells.modes.textContent = r.modes.map((m) => Math.round(m)).join(' / ');
+      };
+      const gset = (key) => (v) => { d.geo[key] = v; commit(pad, d); refreshSub(); refreshOut(); };
+      const pre = el('div', 'dz-row'); pre.appendChild(el('label', null, 'Start from'));
+      const psel = el('select'); const p0 = el('option', null, 'choose a preset...'); p0.value = '-1'; psel.appendChild(p0);
+      GEO_PRESETS.forEach((p, i) => { const o = el('option', null, p[0]); o.value = String(i); psel.appendChild(o); });
+      psel.addEventListener('change', () => {
+        const i = Number(psel.value); if (i < 0) return;
+        d.geo = geoFromPreset(GEO_PRESETS[i]); commit(pad, d); renderDesigner();
+      });
+      pre.appendChild(psel); box.appendChild(pre);
+      box.appendChild(el('p', 'geo-h', 'Shape and material'));
+      box.appendChild(fieldRow({ l: 'Shape', opts: SHAPES }, d.geo.shape, gset('shape')));
+      box.appendChild(fieldRow({ l: 'Material', opts: MATERIALS }, d.geo.material, gset('material')));
+      box.appendChild(el('p', 'geo-h', 'Size and skin'));
+      box.appendChild(fieldRow({ l: 'Width', u: 'cm', min: 5, max: 120, step: .5 }, d.geo.w, gset('w')));
+      box.appendChild(fieldRow({ l: 'Height', u: 'cm', min: 5, max: 120, step: .5 }, d.geo.h, gset('h')));
+      box.appendChild(fieldRow({ l: 'Depth', u: 'cm', min: 5, max: 120, step: .5 }, d.geo.d, gset('d')));
+      box.appendChild(fieldRow({ l: 'Wall thickness', u: 'mm', min: 0, max: 25, step: .5 }, d.geo.wall, gset('wall')));
+      box.appendChild(fieldRow({ l: 'Tension', min: 0, max: 1, step: .01 }, d.geo.tension, gset('tension')));
+      box.appendChild(fieldRow({ l: 'Damping', min: 0, max: 1, step: .01 }, d.geo.damping, gset('damping')));
+      box.appendChild(fieldRow({ l: 'Strike position (.5 = centre)', min: 0, max: 1, step: .01 }, d.geo.strike, gset('strike')));
+      box.appendChild(fieldRow({ l: 'Snare wires', min: 0, max: 1, step: .01 }, d.geo.wires || 0, gset('wires')));
+      box.appendChild(el('p', 'geo-h', 'What the model derives'));
+      box.appendChild(out);
+      refreshOut();
+    } else if (k.f) box.appendChild(fieldRow(k.f, d.freq, upd('freq')));
+    if (k.p1) box.appendChild(fieldRow(k.p1, d.p1, upd('p1')));
+    if (k.p2) box.appendChild(fieldRow(k.p2, d.p2, upd('p2')));
+    box.appendChild(fieldRow({ l: 'Pan', min: -1, max: 1, step: .01 }, d.pan, upd('pan')));
+    box.appendChild(fieldRow({ l: 'Level', min: .05, max: 2, step: .01 }, d.gain, upd('gain')));
+    box.appendChild(fieldRow({ l: 'Ensemble (marching section)', min: 0, max: 1, step: .01 }, d.ens || 0, upd('ens')));
+  }
+  function refreshSub() {
+    const pad = state.sel;
+    $('#dz-sub').textContent = curPatchName() + ' · pad ' + (pad + 1) + ' · note ' + (PAD_BASE + pad) +
+      ' · factory: ' + padNames(state.program)[pad] + (designFor(pad) ? ' · edited' : '');
+  }
+
+  function openDesigner() {
+    if (!IS_PAD(state.program) || state.sel < 0) return;
+    dzMsg('');
+    renderDesigner();
+    $('#dz').classList.add('open');
+  }
+  function closeDesigner() { $('#dz').classList.remove('open'); }
+
+  function audition() {
+    const pad = state.sel;
+    sendNote(PAD_BASE + pad, 100, true);
+    setTimeout(() => sendNote(PAD_BASE + pad, 0, false), 160);
+  }
+
+  /* ---- copy / paste ---- */
+
+  const f3 = (v) => (Math.round(v * 1000) / 1000);
+  const cnum = (v) => { const t = String(f3(v)); return t.indexOf('.') < 0 ? t + '.0f' : t + 'f'; };
+  const geoC = (g) => 'GEO(' + SHAPE_C[g.shape] + ', ' + MATERIAL_C[g.material] + ', ' + [g.w, g.h, g.d, g.wall, g.tension, g.damping, g.strike, g.wires || 0].map(cnum).join(', ') + ')';
+  const cymC = (c) => 'CYM(' + CYM_PROFILE_C[c.profile] + ', ' + CYM_MATERIAL_C[c.material] + ', ' + [c.diameter, c.thickness, c.bell, c.wash, c.strike].map(cnum).join(', ') + ')';
+  const cline = (d) => {
+    if (d.kind === 16 && d.geo) return geoC(d.geo);
+    if (d.kind === 17 && d.cymg) return cymC(d.cymg);
+    return 'I(' + (KINDS[d.kind] || KINDS[12]).c + ', ' + cnum(d.freq) + ', ' + cnum(d.p1) + ', ' + cnum(d.p2) + ', ' + cnum(d.pan) + ')';
+  };
+  const record = (pad) => {
+    const d = current(pad);
+    return { pad, note: PAD_BASE + pad, name: d.name || physName(d.phys) || padNames(state.program)[pad], kind: (KINDS[d.kind] || KINDS[12]).c, kindId: d.kind,
+      freq: f3(d.freq), p1: f3(d.p1), p2: f3(d.p2), pan: f3(d.pan), level: f3(d.gain), edited: !!designFor(pad),
+      geometry: (d.kind === 16 && d.geo) ? geoRecord(d.geo) : undefined,
+      cymbals: (d.kind === 17 && d.cymg) ? cymRecord(d.cymg) : undefined,
+      physical: d.phys ? Object.assign({}, d.phys) : undefined };
+  };
+  const geoRecord = (g) => {
+    const r = geomCalc(g);
+    return { shape: SHAPE_C[g.shape], material: MATERIAL_C[g.material], shapeId: g.shape, materialId: g.material,
+      width: f3(g.w), height: f3(g.h), depth: f3(g.d), wall: f3(g.wall), tension: f3(g.tension), damping: f3(g.damping), strike: f3(g.strike), wires: f3(g.wires || 0),
+      derived: { pitchHz: f3(r.pitch), bodyHz: f3(r.body), t60: f3(r.t60), brightness: f3(r.bright), attack: f3(r.attack), bodyQ: f3(r.q), slap: f3(r.slap), wires: f3(r.wires), modesHz: r.modes.map(f3) } };
+  };
+  const cymRecord = (c) => {
+    const r = cymCalc(c);
+    return { profile: CYM_PROFILE_C[c.profile], material: CYM_MATERIAL_C[c.material], profileId: c.profile, materialId: c.material,
+      diameter: f3(c.diameter), thickness: f3(c.thickness), bell: f3(c.bell), wash: f3(c.wash), strike: f3(c.strike),
+      derived: { pitchScale: f3(r.fMul), washT60: f3(r.midT60), sparkleT60: f3(r.hiT60), brightness: f3(r.bright), metallic: f3(r.metal), noise: f3(r.noise), tick: f3(r.tick), ping: f3(r.ping) } };
+  };
+
+  function instrumentText() {
+    const pad = state.sel, r = record(pad), d = current(pad), k = KINDS[d.kind] || KINDS[12];
+    const parts = [];
+    if (k.geo && d.geo) { const gr = geoRecord(d.geo); parts.push(gr.shape + ' ' + gr.material + ', ' + gr.width + 'x' + gr.height + 'x' + gr.depth + ' cm, wall ' + gr.wall + ' mm, tension ' + gr.tension + ', damping ' + gr.damping + ', strike ' + gr.strike + ', wires ' + gr.wires, 'derived: pitch ' + gr.derived.pitchHz + ' Hz, body ' + gr.derived.bodyHz + ' Hz, decay ' + gr.derived.t60 + ' s, brightness ' + gr.derived.brightness + ', attack ' + gr.derived.attack + ', Q ' + gr.derived.bodyQ + ', slap ' + gr.derived.slap); }
+    if (k.cym && d.cymg) { const cr = cymRecord(d.cymg); parts.push(cr.profile + ' ' + cr.material + ', ' + cr.diameter + ' cm, ' + cr.thickness + ' mm, bell ' + cr.bell + ', wash ' + cr.wash + ', strike ' + cr.strike, 'derived: pitch x ' + cr.derived.pitchScale + ', wash ' + cr.derived.washT60 + ' s, sparkle ' + cr.derived.sparkleT60 + ' s, brightness ' + cr.derived.brightness + ', metallic ' + cr.derived.metallic + ', noise ' + cr.derived.noise + ', tick ' + cr.derived.tick + ', ping ' + cr.derived.ping); }
+    if (k.f) parts.push(k.f.l + ' ' + r.freq + (k.f.u ? ' ' + k.f.u : ''));
+    for (const key of ['p1', 'p2']) {
+      const sp = k[key]; if (!sp) continue;
+      const v = d[key];
+      const label = sp.opts ? (sp.opts.find((o) => o[0] === Math.round(v)) || [0, String(v)])[1] : f3(v) + (sp.u ? ' ' + sp.u : '');
+      parts.push(sp.l + ' ' + label);
+    }
+    parts.push('Pan ' + r.pan, 'Level ' + r.level);
+    return ['PHYSICAL DRUMMER · INSTRUMENT DESIGN',
+      'Program: ' + PROGRAMS[state.program] + ' (' + state.program + ') · pad ' + (pad + 1) + ' (note ' + r.note + ') · factory name "' + r.name + '"',
+      'Type: ' + k.name + ' (' + k.c + ')', parts.join(' · '),
+      'C: ' + cline(d) + '  /* level ' + r.level + ' */',
+      'JSON: ' + JSON.stringify(Object.assign({ pd: 'instrument', program: PROGRAMS[state.program], programId: state.program }, r))].join('\n');
+  }
+
+  function kitText() {
+    const name = $('#dz-kitname').value.trim() || 'My Kit';
+    const pads = [];
+    for (let i = 0; i < 16; i++) pads.push(record(i));
+    const controls = {};
+    for (const id of Object.keys(sliders)) controls[id] = f3(num_(sliders[id].input.value, 0));
+    const lines = ['PHYSICAL DRUMMER · KIT DESIGN', 'Kit: ' + name + ' · based on ' + PROGRAMS[state.program] + ' (' + state.program + ')',
+      'Controls: ' + Object.keys(controls).map((k) => k + ' ' + controls[k]).join(', '), ''];
+    pads.forEach((r) => lines.push('pad ' + (r.pad + 1) + ' · note ' + r.note + ' · ' + r.name + (r.edited ? '  *edited*' : '') + ' : ' + cline(current(r.pad)) + (r.level !== 1 ? '  /* level ' + r.level + ' */' : '')));
+    lines.push('', 'JSON: ' + JSON.stringify({ pd: 'kit', name, program: PROGRAMS[state.program], programId: state.program, controls, pads }));
+    return lines.join('\n');
+  }
+
+  function copyText(text) {
+    const ta = $('#dz-text');
+    ta.value = text;
+    const fallback = () => { ta.focus(); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } dzMsg(ok ? 'COPIED — paste it into the chat' : 'Select the text above and copy it (Ctrl/Cmd+C)'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => dzMsg('COPIED — paste it into the chat'), fallback);
+    else fallback();
+  }
+
+  function importText() {
+    const txt = $('#dz-text').value;
+    const m = txt.match(/JSON:\s*(\{.*\})\s*$/m) || txt.match(/(\{.*\})/s);
+    let o;
+    try { o = JSON.parse(m ? m[1] : txt); } catch (e) { dzMsg('Could not read that text'); return; }
+    const kindOf = (r) => (r.kindId in KINDS ? r.kindId : (Object.keys(KINDS).find((k) => KINDS[k].c === r.kind) | 0));
+    const toD = (r) => {
+      const d = { kind: kindOf(r), freq: num_(r.freq, 440), p1: num_(r.p1, 0), p2: num_(r.p2, 0), pan: clamp(num_(r.pan, 0), -1, 1), gain: clamp(num_(r.level, 1), .05, 2) };
+      if (d.kind === 16 && r.geometry) {
+        const q = r.geometry;
+        d.geo = { shape: num_(q.shapeId, 0), material: num_(q.materialId, 0), w: num_(q.width, 30), h: num_(q.height, 40), d: num_(q.depth, 30),
+          wall: num_(q.wall, 8), tension: num_(q.tension, .5), damping: num_(q.damping, .5), strike: num_(q.strike, .5), wires: num_(q.wires, 0) };
+      }
+      if (d.kind === 17 && r.cymbals) {
+        const q = r.cymbals;
+        d.cymg = { profile: num_(q.profileId, 2), material: num_(q.materialId, 0), diameter: num_(q.diameter, 42), thickness: num_(q.thickness, 1.2),
+          bell: num_(q.bell, .5), wash: num_(q.wash, .5), strike: num_(q.strike, .5) };
+      }
+      if (r.physical && r.physical.family) {
+        d.phys = { family: r.physical.family, id: r.physical.id, model: r.physical.model,
+          size: num_(r.physical.size, 20), damping: num_(r.physical.damping, .5), strike: num_(r.physical.strike, .5), material: num_(r.physical.material, 0) };
+      }
+      return d;
+    };
+    if (o && o.pd === 'instrument' && state.sel >= 0) {
+      commit(state.sel, toD(o)); renderDesigner(); dzMsg('Imported into pad ' + (state.sel + 1));
+    } else if (o && o.pd === 'kit' && Array.isArray(o.pads)) {
+      if (o.name) $('#dz-kitname').value = o.name;
+      o.pads.forEach((r) => { if (r && r.pad >= 0 && r.pad < 16 && r.kindId) commit(r.pad, toD(r)); });
+      if (state.sel >= 0) renderDesigner();
+      buildPlay();
+      dzMsg('Imported kit "' + (o.name || '') + '"');
+    } else dzMsg('Nothing to import');
+  }
+
+  /* ====================== PHYSICAL DESIGNER ============================== */
+
+  const PHYS_CATS = [
+    { id: 'drums', name: 'Drums' },
+    { id: 'cymbals', name: 'Cymbals' },
+    { id: 'metals', name: 'Metals' },
+    { id: 'percussion', name: 'Percussion' },
+    { id: 'custom', name: 'Custom' },
+  ];
+  const PD_TIPS = {
+    drums: 'Strike nearer the edge for more overtone; damping shortens the ring and tension tunes the head.',
+    metals: 'Stiff, lightly damped shapes ring longest; more mass lowers the pitch.',
+    cymbals: 'Larger and thinner means lower and longer; the bell and strike point set the ping and stick.',
+    percussion: 'Size sets the pitch, damping the tail, strike the attack; the material shifts the colour.',
+  };
+  const pdState = { family: 'drums', id: 'kick' };
+
+  const pdMsg = (t) => { $('#pd-msg').textContent = t; };
+  const pdNorm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const pdFindItem = (fam, id) => (PHYS_LISTS[fam] || []).find((x) => x.id === id) || null;
+
+  function pdGuessFamily(d) {
+    if (d.kind === 17) return 'cymbals';
+    if (d.kind === 16) return (d.geo && Math.round(num(d.geo.material, 0)) >= 4) ? 'metals' : 'drums';
+    if (d.kind === 4 || d.kind === 5 || d.kind === 6) return 'cymbals';
+    if (d.kind === 9) return 'metals';
+    if (d.kind === 3 || d.kind === 8 || d.kind === 10 || d.kind === 13 || d.kind === 14 || d.kind === 15) return 'percussion';
+    return 'drums';
+  }
+
+  function pdGuessItem(fam, d) {
+    const list = PHYS_LISTS[fam] || [];
+    if (d.phys && d.phys.family === fam && d.phys.id) {
+      const stored = list.find((x) => x.id === d.phys.id);
+      if (stored) return stored;
+    }
+    const name = pdNorm(padNames(state.program)[state.sel] || '');
+    if (name) {
+      const exact = list.find((x) => pdNorm(x.name) === name);
+      if (exact) return exact;
+      const part = list.find((x) => pdNorm(x.name).indexOf(name) >= 0 || name.indexOf(pdNorm(x.name)) >= 0);
+      if (part) return part;
+    }
+    return list[0] || null;
+  }
+
+  /* turn a browser preset into a full pad design, keeping the pad's pan / level */
+  function physicalDesign(fam, item, base) {
+    if (!item) return null;
+    const pan = base && base.pan !== undefined ? num(base.pan, 0) : num(item.pan, 0);
+    const gain = base && base.gain !== undefined ? num(base.gain, 1) : 1;
+    const ens = base ? num(base.ens, 0) : 0;
+    if (fam === 'cymbals') {
+      return { kind: 17, freq: 0, p1: 0, p2: 0, pan, gain, ens,
+        cymg: Object.assign({}, item.cym), phys: { family: fam, id: item.id } };
+    }
+    if (fam === 'percussion') {
+      const low = percLow(item.model, item);
+      return { kind: low.kind, freq: low.freq, p1: low.p1, p2: low.p2, pan, gain, ens,
+        phys: { family: fam, id: item.id, model: item.model,
+          size: item.size, damping: item.damping, strike: item.strike, material: item.material } };
+    }
+    return { kind: 16, freq: 0, p1: 0, p2: 0, pan, gain, ens,
+      geo: Object.assign({}, item.geo), phys: { family: fam, id: item.id } };
+  }
+
+  /* the object the controls edit: the pad's own physical design when it already
+     matches the active family, otherwise a draft from the selected preset */
+  function pdDesign() {
+    const raw = Object.assign({}, current(state.sel));
+    const fam = pdState.family;
+    const rawFam = physFamily(raw.phys) || pdGuessFamily(raw);
+    const item = pdFindItem(fam, pdState.id) || pdGuessItem(fam, raw);
+    const base = { pan: raw.pan, gain: raw.gain, ens: raw.ens || 0 };
+    if (fam === 'cymbals') {
+      if (raw.kind === 17 && raw.cymg && rawFam === 'cymbals')
+        return { kind: 17, freq: 0, p1: 0, p2: 0, pan: raw.pan, gain: raw.gain, ens: raw.ens || 0,
+          cymg: Object.assign({}, raw.cymg), phys: { family: 'cymbals', id: pdState.id || (raw.phys && raw.phys.id) } };
+      return physicalDesign(fam, item, base);
+    }
+    if (fam === 'percussion') {
+      if (raw.phys && raw.phys.family === 'percussion')
+        return Object.assign({}, raw, { phys: Object.assign({}, raw.phys) });
+      return physicalDesign(fam, item, base);
+    }
+    if (raw.kind === 16 && raw.geo && rawFam === fam)
+      return { kind: 16, freq: 0, p1: 0, p2: 0, pan: raw.pan, gain: raw.gain, ens: raw.ens || 0,
+        geo: Object.assign({}, raw.geo), phys: { family: fam, id: pdState.id || (raw.phys && raw.phys.id) } };
+    return physicalDesign(fam, item, base);
+  }
+
+  function pdFromDesign() {
+    const d = current(state.sel);
+    const family = physFamily(d.phys) || pdGuessFamily(d);
+    const item = pdGuessItem(family, d);
+    return { family, id: item ? item.id : null, d };
+  }
+
+  function pdRenderOut(d, fam) {
+    const out = $('#pd-out');
+    out.textContent = '';
+    const add = (label, value) => { const c = el('div'); c.append(el('small', null, label)); c.append(el('b', null, value)); out.appendChild(c); };
+    if (fam === 'cymbals' && d.cymg) {
+      const r = cymCalc(d.cymg);
+      add('Pitch scale', '×' + r.fMul.toFixed(2));
+      add('Wash T60', r.midT60.toFixed(2) + ' s');
+      add('Sparkle T60', r.hiT60.toFixed(2) + ' s');
+      add('Brightness', r.bright.toFixed(2));
+      add('Metallic', r.metal.toFixed(2));
+      add('Noise', r.noise.toFixed(2));
+      add('Stick tick', r.tick.toFixed(2));
+      add('Bell ping', r.ping.toFixed(2));
+    } else if (fam === 'percussion' && d.phys) {
+      const r = percDerived(d.phys.model || 'claves', d.phys);
+      add('Pitch / centre', Math.round(r.freq) + ' Hz');
+      add('Decay / ring', String(f3(r.decay)));
+      add('Brightness / level', String(f3(r.bright)));
+      add('Attack', String(f3(r.attack)));
+      add('Voice', (KINDS[r.kind] || {}).name || String(r.kind));
+    } else if (d.geo) {
+      const r = geomCalc(d.geo);
+      add('Pitch', r.pitch.toFixed(1) + ' Hz');
+      add('Body resonance', r.body.toFixed(1) + ' Hz');
+      add('Decay time', r.t60.toFixed(2) + ' s');
+      add('Brightness', r.bright.toFixed(2));
+      add('Attack', r.attack.toFixed(2));
+      add('Body Q', r.q.toFixed(2));
+      add('Slap', r.slap.toFixed(2));
+      add('Wire noise', Math.round(r.wires * 100) + '%');
+      add('Modes', r.modes.map((m) => Math.round(m)).join(' / '));
+    } else {
+      add('Derived', 'choose a preset');
+    }
+  }
+
+  function pdGeoControls(fields, d, fam) {
+    const g = d.geo;
+    const gset = (key) => (v) => {
+      g[key] = v;
+      d.kind = 16; d.freq = 0; d.p1 = 0; d.p2 = 0;
+      d.phys = { family: fam, id: pdState.id };
+      commit(state.sel, d);
+      pdRenderOut(d, fam);
+    };
+    fields.appendChild(el('p', 'geo-h', 'Shape and material'));
+    fields.appendChild(fieldRow({ l: 'Shape', opts: SHAPES }, g.shape, gset('shape')));
+    fields.appendChild(fieldRow({ l: 'Material', opts: MATERIALS }, g.material, gset('material')));
+    fields.appendChild(el('p', 'geo-h', 'Size and skin'));
+    fields.appendChild(fieldRow({ l: 'Width', u: 'cm', min: 1, max: 120, step: .5 }, g.w, gset('w')));
+    fields.appendChild(fieldRow({ l: 'Height', u: 'cm', min: 1, max: 120, step: .5 }, g.h, gset('h')));
+    fields.appendChild(fieldRow({ l: 'Depth', u: 'cm', min: 1, max: 120, step: .5 }, g.d, gset('d')));
+    fields.appendChild(fieldRow({ l: 'Wall thickness', u: 'mm', min: 0, max: 25, step: .5 }, g.wall, gset('wall')));
+    fields.appendChild(fieldRow({ l: 'Tension', min: 0, max: 1, step: .01 }, g.tension, gset('tension')));
+    fields.appendChild(fieldRow({ l: 'Damping', min: 0, max: 1, step: .01 }, g.damping, gset('damping')));
+    fields.appendChild(fieldRow({ l: 'Strike position (.5 = centre)', min: 0, max: 1, step: .01 }, g.strike, gset('strike')));
+    if (fam === 'drums') fields.appendChild(fieldRow({ l: 'Snare wires', min: 0, max: 1, step: .01 }, g.wires || 0, gset('wires')));
+  }
+
+  function pdCymControls(fields, d) {
+    const c = d.cymg;
+    const cset = (key) => (v) => {
+      c[key] = v;
+      d.kind = 17; d.freq = 0; d.p1 = 0; d.p2 = 0;
+      d.phys = { family: 'cymbals', id: pdState.id };
+      commit(state.sel, d);
+      pdRenderOut(d, 'cymbals');
+    };
+    fields.appendChild(el('p', 'geo-h', 'Plate and alloy'));
+    fields.appendChild(fieldRow({ l: 'Profile', opts: CYM_PROFILES }, c.profile, cset('profile')));
+    fields.appendChild(fieldRow({ l: 'Alloy', opts: CYM_MATERIALS }, c.material, cset('material')));
+    fields.appendChild(el('p', 'geo-h', 'Size and shape'));
+    fields.appendChild(fieldRow({ l: 'Diameter', u: 'cm', min: 10, max: 80, step: .5 }, c.diameter, cset('diameter')));
+    fields.appendChild(fieldRow({ l: 'Thickness', u: 'mm', min: .3, max: 4, step: .05 }, c.thickness, cset('thickness')));
+    fields.appendChild(fieldRow({ l: 'Bell size', min: 0, max: 1, step: .01 }, c.bell, cset('bell')));
+    fields.appendChild(fieldRow({ l: 'Wash', min: 0, max: 1, step: .01 }, c.wash, cset('wash')));
+    fields.appendChild(fieldRow({ l: 'Strike point', min: 0, max: 1, step: .01 }, c.strike, cset('strike')));
+  }
+
+  function pdPercControls(fields, d) {
+    const pset = (key) => (v) => {
+      d.phys[key] = v;
+      const low = percLow(d.phys.model || 'claves', d.phys);
+      d.kind = low.kind; d.freq = low.freq; d.p1 = low.p1; d.p2 = low.p2;
+      commit(state.sel, d);
+      pdRenderOut(d, 'percussion');
+    };
+    fields.appendChild(el('p', 'geo-h', 'Body'));
+    fields.appendChild(fieldRow({ l: 'Size', u: 'cm', min: 2, max: 80, step: .5 }, d.phys.size, pset('size')));
+    fields.appendChild(fieldRow({ l: 'Damping', min: 0, max: 1, step: .01 }, d.phys.damping, pset('damping')));
+    fields.appendChild(fieldRow({ l: 'Strike', min: 0, max: 1, step: .01 }, d.phys.strike, pset('strike')));
+    fields.appendChild(fieldRow({ l: 'Material', opts: PERC_MATERIALS }, d.phys.material, pset('material')));
+  }
+
+  function renderPhysical() {
+    const pad = state.sel;
+    const fam = pdState.family;
+    const d = pdDesign();
+    const item = pdFindItem(fam, pdState.id) || pdFindItem(fam, d.phys && d.phys.id) || pdGuessItem(fam, current(pad));
+    pdState.id = item ? item.id : null;
+    const famName = (PHYS_CATS.find((c) => c.id === fam) || {}).name || 'Physical';
+
+    $('#pd-sub').textContent = curPatchName() + ' · pad ' + (pad + 1) + ' · note ' + (PAD_BASE + pad) +
+      ' · factory: ' + padNames(state.program)[pad] + (designFor(pad) ? ' · edited' : '');
+    $('#pd-family').textContent = famName + (item ? ' · ' + item.name : '');
+
+    const cats = $('#pd-cats'); cats.textContent = '';
+    for (const c of PHYS_CATS) {
+      const b = el('button', 'pd-cat' + (c.id === fam ? ' on' : ''), c.name);
+      b.addEventListener('click', () => pdCategory(c.id));
+      cats.appendChild(b);
+    }
+
+    const list = $('#pd-list'); list.textContent = '';
+    for (const it of (PHYS_LISTS[fam] || [])) {
+      const b = el('button', 'pd-item' + (it.id === pdState.id ? ' on' : ''), it.name);
+      b.addEventListener('click', () => pdPick(it.id));
+      list.appendChild(b);
+    }
+
+    const fields = $('#pd-fields'); fields.textContent = '';
+    /* custom pad title: stored in the patch (0x75 via commit), shown on
+       the pad grid instead of the derived instrument name */
+    {
+      const trow = el('div', 'dz-row');
+      trow.appendChild(el('label', null, 'Pad title'));
+      const tinput = el('input');
+      tinput.type = 'text';
+      tinput.maxLength = 23;
+      const curD = designFor(pad);
+      tinput.value = (curD && curD.name) || loadedPadNames[pad] || '';
+      tinput.placeholder = derivedPadName(pad);
+      tinput.setAttribute('aria-label', 'Pad title');
+      tinput.addEventListener('change', () => {
+        commit(pad, Object.assign({}, current(pad), { name: tinput.value }));
+        pdMsg('Pad title set — SAVE PATCH TO KEEP');
+        renderPhysical();
+      });
+      trow.appendChild(tinput);
+      fields.appendChild(trow);
+    }
+    if (fam === 'cymbals') {
+      if (!d.cymg) d.cymg = (item && item.cym) ? Object.assign({}, item.cym) : PC(2, 0, 42, 1.2, .5, .5, .5);
+      pdCymControls(fields, d);
+    } else if (fam === 'percussion') {
+      const src = item || PERC_ITEMS[0];
+      d.phys = Object.assign({ family: 'percussion', id: src.id, model: src.model,
+        size: src.size, damping: src.damping, strike: src.strike, material: src.material }, d.phys || {});
+      pdPercControls(fields, d);
+    } else {
+      if (!d.geo) d.geo = (item && item.geo) ? Object.assign({}, item.geo) : GEO_DEFAULT();
+      pdGeoControls(fields, d, fam);
+    }
+
+    const mix = $('#pd-mix'); mix.textContent = '';
+    mix.appendChild(fieldRow({ l: 'Pan', min: -1, max: 1, step: .01 }, d.pan, (v) => { d.pan = v; commit(pad, d); }));
+    mix.appendChild(fieldRow({ l: 'Level', min: .05, max: 2, step: .01 }, d.gain, (v) => { d.gain = v; commit(pad, d); }));
+    mix.appendChild(fieldRow({ l: 'Ensemble (marching section)', min: 0, max: 1, step: .01 }, d.ens || 0, (v) => { d.ens = v; commit(pad, d); }));
+
+    pdRenderOut(d, fam);
+    $('#pd-desc').textContent = (item ? item.desc + ' ' : '') + (PD_TIPS[fam] || '');
+  }
+
+  function pdCategory(id) {
+    if (id === 'custom') { closePhysical(); openDesigner(); return; }
+    pdState.family = id;
+    const item = pdGuessItem(id, current(state.sel));
+    pdState.id = item ? item.id : null;
+    pdMsg('');
+    renderPhysical();
+  }
+
+  function pdPick(id) {
+    const fam = pdState.family;
+    const item = pdFindItem(fam, id);
+    if (!item) return;
+    pdState.id = id;
+    const raw = current(state.sel);
+    commit(state.sel, physicalDesign(fam, item, { pan: raw.pan, gain: raw.gain, ens: raw.ens || 0 }));
+    pdMsg(item.name + ' applied · pad ' + (state.sel + 1) + ' · note ' + (PAD_BASE + state.sel));
+    renderPhysical();
+  }
+
+  function pdAudition() {
+    commit(state.sel, pdDesign());
+    audition();
+  }
+
+  function pdReset() {
+    const fam = pdState.family;
+    const item = pdFindItem(fam, pdState.id) || (PHYS_LISTS[fam] || [])[0];
+    if (!item) return;
+    const raw = current(state.sel);
+    commit(state.sel, physicalDesign(fam, item, { pan: raw.pan, gain: raw.gain, ens: raw.ens || 0 }));
+    renderPhysical();
+    pdMsg('Reset to ' + item.name);
+  }
+
+  function pdOriginal() {
+    const pad = state.sel;
+    if (designs[state.program]) delete designs[state.program][pad];
+    delete loadedDesigns[pad];
+    delete loadedPadNames[pad];
+    saveDesigns(); sendSlot(state.program, pad, null); sendFw([0x75, pad]);
+    const node = document.querySelector('.pad[data-pad="' + pad + '"]'); if (node) node.classList.remove('edited');
+    const ctx = pdFromDesign();
+    pdState.family = ctx.family; pdState.id = ctx.id;
+    refreshTools(); buildGm(); renderPhysical();
+    pdMsg('Pad back to the original factory sound');
+  }
+
+  function openPhysical() {
+    if (!IS_PAD(state.program) || state.sel < 0) return;
+    const ctx = pdFromDesign();
+    pdState.family = ctx.family;
+    pdState.id = ctx.id;
+    pdMsg('');
+    renderPhysical();
+    $('#pd').classList.add('open');
+  }
+  function closePhysical() { $('#pd').classList.remove('open'); }
+
+  function bindPhysical() {
+    $('#phys-pad').addEventListener('click', openPhysical);
+    $('#pd-close').addEventListener('click', closePhysical);
+    $('#pd').addEventListener('pointerdown', (e) => { if (e.target === $('#pd')) closePhysical(); });
+    $('#pd-audition').addEventListener('click', pdAudition);
+    $('#pd-reset').addEventListener('click', pdReset);
+    $('#pd-original').addEventListener('click', pdOriginal);
+    $('#pd-lowlevel').addEventListener('click', () => { closePhysical(); openDesigner(); });
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePhysical(); });
+  }
+
+  /* ====================== /PHYSICAL DESIGNER ============================= */
+
+  function bindDesigner() {
+    $('#edit-pad').addEventListener('click', openDesigner);
+    $('#dz-close').addEventListener('click', closeDesigner);
+    $('#dz').addEventListener('pointerdown', (e) => { if (e.target === $('#dz')) closeDesigner(); });
+    $('#dz-audition').addEventListener('click', audition);
+    $('#dz-copy1').addEventListener('click', () => copyText(instrumentText()));
+    $('#dz-copyk').addEventListener('click', () => copyText(kitText()));
+    $('#dz-import').addEventListener('click', importText);
+    $('#dz-kitname').addEventListener('change', saveDesigns);
+    $('#dz-reset').addEventListener('click', () => {
+      const pad = state.sel;
+      if (designs[state.program]) delete designs[state.program][pad];
+      delete loadedDesigns[pad];
+      delete loadedPadNames[pad];
+      saveDesigns(); sendSlot(state.program, pad, null); sendFw([0x75, pad]); renderDesigner();
+      const node = document.querySelector('.pad[data-pad="' + pad + '"]'); if (node) node.classList.remove('edited');
+      refreshTools(); buildGm(); dzMsg('Pad back to the original factory sound');
+    });
+    $('#dz-resetall').addEventListener('click', () => {
+      const m = designs[state.program] || {};
+      for (const pad of Object.keys(m)) sendSlot(state.program, Number(pad), null);
+      for (const pad of Object.keys(loadedDesigns)) sendSlot(state.program, Number(pad), null);
+      for (let pad = 0; pad < 16; pad++) sendFw([0x75, pad]);
+      designs[state.program] = {};
+      loadedDesigns = {};
+      loadedPadNames = {};
+      saveDesigns(); buildPlay(); buildGm(); if (state.sel >= 0) renderDesigner();
+      dzMsg('All pads of ' + PROGRAMS[state.program] + ' back to the original sounds');
+    });
+    $('#dz-kind').addEventListener('change', () => {
+      const pad = state.sel, k = Number($('#dz-kind').value), c = current(pad);
+      const def = KINDS[k].d;
+      const nd = { kind: k, freq: def[0], p1: def[1], p2: def[2], pan: c.pan, gain: c.gain, ens: c.ens || 0 };
+      if (c.name) nd.name = c.name;
+      if (k === 16) nd.geo = GEO_DEFAULT();
+      commit(pad, nd);
+      renderDesigner();
+    });
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDesigner(); });
+  }
+
+  /* ====================== /DRUM DESIGNER ================================= */
+
+  /* ====================== PATCH LIBRARY ==================================
+     Firmware bytes (vibe.send / vibe.onData, SDK 16). Opcodes mirror
+     handle_editor() in main.c:
+       0x60 list        0x61 load [index]      0x62 save
+       0x63 save as [category] [name bytes]   (>2 = keep current category)
+       0x64 rename [index] [name bytes]
+       0x65 duplicate [index]   0x66 delete [index]
+       0x67 set category [index] [category]
+       0x70 pad = GM drum [pad] [gm note 35..81]
+       0x71 export [index]   0x72 import next dropped file
+       0x73 upload begin [total lo] [total hi]   0x74 upload chunk [bytes...]
+     The firmware answers from vibe_on_draw with
+       physical-drummer-patches|cur=<idx>|dirty=<0/1>|users=<id>:<program>:<category>:<name>;...
+       physical-drummer-pads|cur=<idx>|pads=<kind>:<freq>:... (16 pads)
+     and the status line physical-drummer|<program>|<name>|<idx>|<dirty>.
+     The pads post seeds loadedDesigns, so a loaded copy's grid and
+     designers show the copy's pads, not its factory base's.
+     Index space: 0..16 factory, then user patches in the order listed. */
+
+  const patchFw = { cur: -1, dirty: false, users: [] };   // users: {id, program, name, index}
+
+  /* Name of the patch loaded in the firmware. A user copy shares its base
+     program (state.program) with the original preset, so pad titles and
+     dialogs must ask here, not PROGRAMS[state.program]. */
+  function curPatchName() {
+    const f = patchFw;
+    if (f.cur >= PROGRAMS.length) {
+      const u = f.users.find((x) => x.index === f.cur);
+      if (u) return u.name;
+    }
+    if (f.cur >= 0 && f.cur < PROGRAMS.length) return PROGRAMS[f.cur];
+    return PROGRAMS[state.program];
+  }
+
+  function refreshPlayTitle() {
+    $('#play-title').textContent = (IS_PAD(state.program) ? 'Pads · ' : 'Keyboard · ') + curPatchName();
+  }
+
+  function sendFw(bytes) {
+    if (!ready) return false;
+    try { if (typeof vibe.send === 'function') { vibe.send(new Uint8Array(bytes)); return true; } } catch (e) { /* try array form */ }
+    try { if (typeof vibe.send === 'function') { vibe.send(bytes); return true; } } catch (e) { /* no data channel */ }
+    return false;
+  }
+  const encBytes = (s) => {
+    try { return Array.from(new TextEncoder().encode(s)); }
+    catch (e) { return Array.from(s).map((c) => c.charCodeAt(0) & 127); }
+  };
+  function fwText(data) {
+    if (typeof data === 'string') return data;
+    try {
+      const b = data instanceof Uint8Array ? data : new Uint8Array(data.buffer || data);
+      if (typeof TextDecoder === 'function') return new TextDecoder().decode(b);
+      let s = '';
+      for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+      return s;
+    } catch (e) { return ''; }
+  }
+
+  function renderPatches() {
+    const f = patchFw;
+    let curName = '—';
+    if (f.cur >= 0 && f.cur < PROGRAMS.length) curName = PROGRAMS[f.cur];
+    else if (f.cur >= PROGRAMS.length) {
+      const u = f.users.find((x) => x.index === f.cur);
+      if (u) curName = u.name;
+    }
+    $('#patch-cur').textContent = 'PATCH: ' + curName;
+    $('#patch-dirty').textContent = f.dirty ? '[Modified]' : '';
+    const box = $('#user-patches');
+    box.textContent = '';
+    if (!f.users.length) {
+      box.appendChild(el('div', 'patch-empty', 'no user patches yet - tweak a sound, then SAVE (stores a copy) or SAVE AS with a name'));
+      return;
+    }
+    for (const u of f.users) {
+      const row = el('div', 'upatch' + (u.index === f.cur ? ' cur' : ''));
+      const input = el('input');
+      input.type = 'text'; input.maxLength = 47; input.value = u.name;
+      input.setAttribute('aria-label', 'Patch name');
+      row.appendChild(input);
+      row.appendChild(el('span', 'base', 'on ' + (PROGRAMS[u.program] || '?')));
+      const catSel = el('select');
+      catSel.setAttribute('aria-label', 'Patch category');
+      CATS.forEach((label, ci) => {
+        const o = el('option', null, label);
+        o.value = String(ci);
+        catSel.appendChild(o);
+      });
+      catSel.value = String(u.category >= 0 && u.category < CATS.length ? u.category : factoryCategory(u.program));
+      catSel.addEventListener('change', () => {
+        const cat = Number(catSel.value);
+        if (sendFw([0x67, u.index, cat])) status('CATEGORY → ' + CATS[cat].toUpperCase() + ' (firmware answers next)');
+      });
+      row.appendChild(catSel);
+      const mk = (label, fn) => {
+        const b = el('button', null, label);
+        b.addEventListener('click', fn);
+        row.appendChild(b);
+        return b;
+      };
+      mk('LOAD', () => {
+        loadedDesigns = {};   /* the firmware posts the copy's own pads next */
+        if (sendFw([0x61, u.index])) status('PATCH → ' + u.name.toUpperCase());
+      });
+      mk('RENAME', () => {
+        const name = input.value.trim();
+        if (sendFw([0x64, u.index, ...encBytes(name)])) status('RENAMED (firmware answers next)');
+      });
+      mk('DUPLICATE', () => { if (sendFw([0x65, u.index])) status('DUPLICATED (firmware answers next)'); });
+      const expBtn = mk('EXPORT JSON', () => {
+        jsonExportPending = true;
+        setTimeout(() => { jsonExportPending = false; }, 5000);
+        if (sendFw([0x76, u.index])) status('EXPORTING ' + u.name.toUpperCase() + ' AS JSON…');
+        else { jsonExportPending = false; status('NO PATCH DATA CHANNEL ON THIS HOST — USE SHIFT+F6 ON THE DEVICE FOR .PD'); }
+      });
+      expBtn.title = 'Download this patch as a .json file (no media folder involved)';
+      mk('DELETE', () => {
+        if (window.confirm && !window.confirm('Delete patch "' + u.name + '"?')) return;
+        if (sendFw([0x66, u.index])) status('DELETED (firmware answers next)');
+      });
+      box.appendChild(row);
+    }
+  }
+
+  /* One pad entry of the firmware's pads post:
+     kind:freq:p1:p2:pan:gain:shape:material:w:h:d:wall:tension:damping:strike:wires:
+     cymProfile:cymMaterial:diam:thick:bell:wash:cymStrike:customName */
+  function fwPadDesign(entry) {
+    const fields = String(entry).split(':');
+    const nums = fields.slice(0, 23).map(Number);
+    const name = fields[23] || '';
+    const ens = Number(fields[24] || 0) || 0;
+    const kind = nums[0];
+    if (!kind) return { d: null, name };
+    const d = { kind, freq: nums[1], p1: nums[2], p2: nums[3], pan: nums[4], gain: nums[5] };
+    if (kind === 16) {
+      d.geo = {
+        shape: nums[6], material: nums[7], w: nums[8], h: nums[9], d: nums[10],
+        wall: nums[11], tension: nums[12], damping: nums[13], strike: nums[14], wires: nums[15]
+      };
+    }
+    if (kind === 17) {
+      d.cymg = {
+        profile: nums[16], material: nums[17], diameter: nums[18], thickness: nums[19],
+        bell: nums[20], wash: nums[21], strike: nums[22]
+      };
+    }
+    if (name) d.name = name;
+    if (ens) d.ens = ens;
+    return { d, name };
+  }
+
+  function b64decode(s) {
+    const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+    const out = [];
+    let acc = 0, bits = 0;
+    for (const ch of String(s)) {
+      const v = abc.indexOf(ch);
+      if (v < 0) { if (ch === '=') break; else continue; }
+      acc = (acc << 6) | v;
+      bits += 6;
+      if (bits >= 8) { bits -= 8; out.push((acc >> bits) & 255); }
+    }
+    return new Uint8Array(out);
+  }
+
+  function b64encode(bytes) {
+    const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+    let out = '';
+    for (let i = 0; i < bytes.length; i += 3) {
+      const rem = bytes.length - i;
+      const v = (bytes[i] << 16) | (rem > 1 ? bytes[i + 1] << 8 : 0) | (rem > 2 ? bytes[i + 2] : 0);
+      out += abc[(v >> 18) & 63] + abc[(v >> 12) & 63] + (rem > 1 ? abc[(v >> 6) & 63] : '=') + (rem > 2 ? abc[v & 63] : '=');
+    }
+    return out;
+  }
+
+  /* Show the exported file's content in the dialog below, for copying
+     by hand. This always works, even in a sandboxed iframe where blob
+     downloads are blocked ("Not allowed to load local resource"). */
+  function showExportText(filename, text, note) {
+    $('#dl-title').textContent = 'Export: ' + filename;
+    $('#dl-note').textContent = note;
+    const ta = $('#dl-text');
+    ta.value = text;
+    $('#dl-msg').textContent = '';
+    $('#dl').classList.add('open');
+    if (ta.focus) ta.focus();
+    if (ta.select) ta.select();
+  }
+
+  function bindExportDialog() {
+    $('#dl-close').addEventListener('click', () => $('#dl').classList.remove('open'));
+    $('#dl').addEventListener('pointerdown', (ev) => { if (ev.target === $('#dl')) $('#dl').classList.remove('open'); });
+    window.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') $('#dl').classList.remove('open'); });
+    $('#dl-copy').addEventListener('click', async () => {
+      const ta = $('#dl-text');
+      const msg = (t) => { $('#dl-msg').textContent = t; };
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(ta.value);
+        else throw new Error('no clipboard api');
+        msg('Copied — paste into a file with this name.');
+        return;
+      } catch (e) { /* fall through to manual select/copy */ }
+      try {
+        if (ta.select) ta.select();
+        if (document.execCommand && document.execCommand('copy')) { msg('Copied — paste into a file with this name.'); return; }
+      } catch (e) { /* manual copy below */ }
+      msg('Selected — press Ctrl+C (Cmd+C on Mac), then paste into a file.');
+    });
+  }
+
+  /* Export is simple: just open the dialog with the file's content and
+     a COPY button. (Blob downloads are blocked in the sandboxed web
+     iframe — "Not allowed to load local resource: blob:…" — so we don't
+     attempt them at all.) */
+  function showExportFile(bytes, filename, isJson) {
+    const text = isJson ? new TextDecoder().decode(bytes) : b64encode(bytes);
+    showExportText(filename, text,
+      isJson ? 'Copy this JSON and save it as the file above.'
+             : 'This is the .pd file encoded as base64 — copy it and decode, or use EXPORT .PD (media folder) instead.');
+  }
+
+  const CTRL_IDS = ['brightness', 'decay', 'hardness', 'body', 'body_q', 'metallic', 'humanize', 'reverb', 'space', 'width', 'tune', 'transpose'];
+  const r4 = (x) => Math.round((Number(x) || 0) * 10000) / 10000;
+  let jsonExportPending = false;
+
+  /* PDPatch binary (v2/v3/v4) -> the JSON preset object. Layout offsets
+     match patch_manager.h (slots 132, geo 516, cym 1156, category 1604,
+     padNames 1608, ens 1992). */
+  function binaryToPresetJson(buf) {
+    const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+    if (buf.length < 132 || dv.getUint32(0, true) !== 0x50445044) throw new Error('bad patch magic');
+    const version = dv.getUint32(4, true);
+    const f = (off) => r4(dv.getFloat32(off, true));
+    const i32 = (off) => dv.getInt32(off, true);
+    const cstr = (off, len) => {
+      let end = off;
+      while (end < off + len && buf[end]) end++;
+      try { return new TextDecoder().decode(buf.subarray(off, end)); }
+      catch (e) { return String.fromCharCode(...buf.subarray(off, end)); }
+    };
+    const controls = {};
+    CTRL_IDS.forEach((id, i) => { controls[id] = f(76 + i * 4); });
+    const pads = [];
+    for (let i = 0; i < 16; i++) {
+      const so = 132 + i * 24, go = 516 + i * 40, co = 1156 + i * 28;
+      const kind = buf[so];
+      const e = {
+        kind, freq: f(so + 4), p1: f(so + 8), p2: f(so + 12), pan: f(so + 16), gain: f(so + 20),
+        ens: version >= 4 && buf.length >= 1996 ? f(1992 + i * 4) : 0,
+        name: version >= 3 && buf.length >= 1992 ? cstr(1608 + i * 24, 24) : ''
+      };
+      if (kind === 16) e.geo = { shape: i32(go), material: i32(go + 4), w: f(go + 8), h: f(go + 12), d: f(go + 16), wall: f(go + 20), tension: f(go + 24), damping: f(go + 28), strike: f(go + 32), wires: f(go + 36) };
+      if (kind === 17) e.cym = { profile: i32(co), material: i32(co + 4), diameter: f(co + 8), thickness: f(co + 12), bell: f(co + 16), wash: f(co + 20), strike: f(co + 24) };
+      if (!e.name) {
+        /* no custom title in the file: name the pad by what it is set to
+           (GM/factory-kit/physical match), else its factory pad name */
+        const asDesign = { kind: e.kind, freq: e.freq, p1: e.p1, p2: e.p2, pan: e.pan, gain: e.gain, ens: e.ens };
+        if (e.geo) asDesign.geo = e.geo;
+        if (e.cym) asDesign.cymg = e.cym;
+        const ix = instrumentIndexForDesign(asDesign);
+        e.name = ix >= 0 ? buildPadInstruments()[ix].label : padNames(i32(72))[i];
+      }
+      pads.push(e);
+    }
+    const program = i32(72);
+    return {
+      format: 'physical-drummer-preset', formatVersion: 1,
+      name: cstr(24, 48), program,
+      category: version >= 2 ? i32(1604) : factoryCategory(program),
+      controls, master: f(124), octave: f(128), pads
+    };
+  }
+
+  function onFwData(data) {
+    const s = fwText(data);
+    if (!s.startsWith('physical-drummer')) return;
+    if (s.startsWith('physical-drummer-file|')) {
+      /* exported patch bytes (base64): open the copy dialog with the
+         JSON when a JSON export was requested, else the binary .pd */
+      const parts = s.split('|');
+      const name = (parts[1] || 'Patch').replace(/[\\/:*?"<>|]/g, '_');
+      try {
+        const bytes = b64decode(parts.slice(2).join('|'));
+        if (jsonExportPending) {
+          jsonExportPending = false;
+          const obj = binaryToPresetJson(bytes);
+          showExportFile(new TextEncoder().encode(JSON.stringify(obj, null, 2)), name + '.json', true);
+          status('JSON READY — COPY IT FROM THE DIALOG');
+        } else {
+          showExportFile(bytes, name + '.pd', false);
+          status('EXPORT READY — COPY FROM THE DIALOG, OR FIND IT IN THE MEDIA FOLDER');
+        }
+      } catch (e) {
+        jsonExportPending = false;
+        status('EXPORT FAILED — SEE DEVICE MESSAGE');
+      }
+      return;
+    }
+    if (s.startsWith('physical-drummer-export|')) {
+      status(s.endsWith('|ok')
+        ? 'EXPORTED TO MEDIA FOLDER'
+        : 'MEDIA EXPORT FAILED — PICK A WRITABLE FOLDER AND EXPORT AGAIN, OR COPY THE JSON FROM THE DIALOG');
+      return;
+    }
+    if (s.startsWith('physical-drummer-pads|')) {
+      const parts = s.split('|');
+      let body = '';
+      for (const part of parts.slice(1)) if (part.startsWith('pads=')) body = part.slice(5);
+      const fresh = {}, freshNames = {};
+      if (body) {
+        body.split(';').forEach((e, i) => {
+          if (!e) return;
+          const parsed = fwPadDesign(e);
+          if (parsed.d) fresh[i] = parsed.d;
+          if (parsed.name) freshNames[i] = parsed.name;
+        });
+      }
+      loadedDesigns = fresh;   /* the loaded patch's own pads, wholesale */
+      loadedPadNames = freshNames;
+      buildPlay();
+      buildGm();
+      return;
+    }
+    if (s.startsWith('physical-drummer-patches|')) {
+      const parts = s.split('|');
+      const wasCur = patchFw.cur;
+      for (const part of parts.slice(1)) {
+        if (part.startsWith('cur=')) patchFw.cur = parseInt(part.slice(4), 10);
+        else if (part.startsWith('dirty=')) patchFw.dirty = part.slice(6) === '1';
+        else if (part.startsWith('users=')) {
+          const body = part.slice(6);
+          patchFw.users = body ? body.split(';').filter(Boolean).map((e, i) => {
+            const a = e.indexOf(':'), b = a >= 0 ? e.indexOf(':', a + 1) : -1;
+            const c = b >= 0 ? e.indexOf(':', b + 1) : -1;
+            const program = parseInt(e.slice(a + 1, b), 10);
+            const cat = c >= 0 ? parseInt(e.slice(b + 1, c), 10) : NaN;
+            return {
+              id: parseInt(e.slice(0, a), 10),
+              program,
+              category: Number.isFinite(cat) ? cat : factoryCategory(program),
+              name: c >= 0 ? e.slice(c + 1) : (b >= 0 ? e.slice(b + 1) : e),
+              index: PROGRAMS.length + i
+            };
+          }) : [];
+        }
+      }
+      if (patchFw.cur !== wasCur) { loadedDesigns = {}; loadedPadNames = {}; }   /* pads post follows */
+      renderPatches();
+      refreshPlayTitle();
+    } else {
+      const parts = s.split('|');
+      if (parts.length >= 5) {
+        const idx = parseInt(parts[3], 10);
+        if (Number.isFinite(idx) && idx !== patchFw.cur) { loadedDesigns = {}; loadedPadNames = {}; }
+        if (Number.isFinite(idx)) patchFw.cur = idx;
+        patchFw.dirty = parts[4] === '1';
+        renderPatches();
+        refreshPlayTitle();
+      }
+    }
+  }
+
+  /* Fill the instrument combo with EVERY available pad instrument
+     (GM drums, factory-kit pads, physical presets, designer voices),
+     grouped. Never filtered: an instrument already used on another
+     pad stays selectable here too. Values are registry indexes. */
+  function populateGmPicker(sel) {
+    if (!sel || sel.children.length) return;
+    const list = buildPadInstruments();
+    let group = null, box = null;
+    list.forEach((entry, i) => {
+      if (entry.group !== group) {
+        group = entry.group;
+        box = document.createElement('optgroup');
+        box.setAttribute('label', group);
+        sel.appendChild(box);
+      }
+      const o = el('option', null, entry.gmNote ? (entry.gmNote + ' ' + entry.label) : entry.label);
+      o.value = String(i);
+      box.appendChild(o);
+    });
+  }
+
+  /* Import a JSON preset: apply program/controls/pads, then Save As under
+     the file's name (in its category). Tolerates loose objects too (any
+     subset of controls at top level, e.g. {name, decay, pitch}). */
+  function importPresetJson(text) {
+    let obj;
+    try { obj = JSON.parse(text); } catch (e) { status('NOT A JSON PRESET FILE'); return false; }
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) { status('NOT A JSON PRESET FILE'); return false; }
+    if (obj.format && obj.format !== 'physical-drummer-preset') { status('UNSUPPORTED PRESET FORMAT'); return false; }
+    const prog = clamp(Math.round(num(obj.program, state.program)), 0, PROGRAMS.length - 1);
+    setProgram(prog, false);
+    setParam('program', prog);
+    const ctrls = (obj.controls && typeof obj.controls === 'object') ? obj.controls : obj;
+    for (const id of [...CTRL_IDS, 'master', 'octave'])
+      if (id in ctrls) setParam(id, num(ctrls[id], DEF[id] || 0));
+    if (!('tune' in ctrls) && 'pitch' in obj) {
+      const p = num(obj.pitch, NaN);
+      if (p >= -12 && p <= 12) setParam('tune', p);
+    }
+    if (Array.isArray(obj.pads)) {
+      obj.pads.slice(0, 16).forEach((e, i) => {
+        if (!e || typeof e !== 'object') return;
+        if (!e.kind) {
+          sendSlot(prog, i, null);
+          if (e.name && e.name !== padNames(prog)[i]) sendFw([0x75, i, ...encBytes(cleanPadName(e.name))]);
+          return;
+        }
+        const d = { kind: Math.round(num(e.kind, 0)), freq: num(e.freq, 0), p1: num(e.p1, 0), p2: num(e.p2, 0), pan: num(e.pan, 0), gain: num(e.gain, 1), ens: num(e.ens, 0) };
+        if (e.geo) d.geo = { shape: Math.round(num(e.geo.shape, 0)), material: Math.round(num(e.geo.material, 0)), w: num(e.geo.w, 30), h: num(e.geo.h, 40), d: num(e.geo.d, 30), wall: num(e.geo.wall, 8), tension: num(e.geo.tension, .5), damping: num(e.geo.damping, .5), strike: num(e.geo.strike, .5), wires: num(e.geo.wires, 0) };
+        if (e.cym) d.cymg = { profile: Math.round(num(e.cym.profile, 2)), material: Math.round(num(e.cym.material, 0)), diameter: num(e.cym.diameter, 42), thickness: num(e.cym.thickness, 1.2), bell: num(e.cym.bell, .5), wash: num(e.cym.wash, .5), strike: num(e.cym.strike, .5) };
+        if (e.name) d.name = e.name;
+        commit(i, d);
+      });
+    }
+    buildPlay();
+    const cat = (obj.category >= 0 && obj.category < CATS.length) ? obj.category : 255;
+    const nm = String(obj.name || 'Imported Preset').trim().slice(0, 47) || 'Imported Preset';
+    /* give the parameter/design commits a moment to land before Save As captures */
+    setTimeout(() => {
+      if (sendFw([0x63, cat, ...encBytes(nm)])) status('IMPORTED ' + nm.toUpperCase() + ' · SAVED AS PATCH');
+      else status('IMPORTED ' + nm.toUpperCase() + ' · PRESS SAVE TO KEEP');
+    }, 250);
+    return true;
+  }
+
+  function bindPatches() {
+    bindExportDialog();
+    $('#patch-save').addEventListener('click', () => {
+      if (sendFw([0x62])) status('PATCH SAVE REQUESTED');
+      else status('NO PATCH DATA CHANNEL ON THIS HOST - USE SAVE ON THE DEVICE');
+    });
+    $('#patch-saveas').addEventListener('click', () => {
+      const name = $('#patch-name').value.trim();
+      const cat = parseInt(($('#patch-cat') || {}).value, 10);
+      if (sendFw([0x63, Number.isFinite(cat) ? cat : 255, ...encBytes(name)])) status(name ? 'SAVED AS ' + name.toUpperCase() : 'SAVED AS A COPY');
+      else status('NO PATCH DATA CHANNEL ON THIS HOST - USE SAVE ON THE DEVICE');
+    });
+    /* Instrument picker: put any available instrument (GM drum, factory
+       kit pad, physical preset, designer voice) on the selected pad of
+       the working copy. The combo always lists ALL of them, including
+       ones already used on other pads. GM entries also go through
+       firmware opcode 0x70; committing the design (with the instrument
+       as the pad title) keeps this page in sync on every host.
+       SAVE (patch) keeps it in a patch. */
+    const gmSel = $('#gm-pad');
+    if (gmSel) {
+      populateGmPicker(gmSel);
+      $('#gm-pad-set').addEventListener('click', () => {
+        if (state.sel < 0) return;
+        const entry = buildPadInstruments()[Number(gmSel.value)];
+        if (!entry) return;
+        if (entry.gmNote) sendFw([0x70, state.sel, entry.gmNote]);
+        const d = JSON.parse(JSON.stringify(entry.design));
+        d.name = entry.label;
+        commit(state.sel, d);
+        buildPlay();
+        status('PAD ' + (state.sel + 1) + ' ← ' + entry.label.toUpperCase() + ' · SAVE PATCH TO KEEP');
+      });
+    }
+    $('#patch-refresh').addEventListener('click', () => {
+      if (sendFw([0x60])) status('PATCH LIST REQUESTED');
+      else status('NO PATCH DATA CHANNEL ON THIS HOST');
+    });
+    $('#patch-export').addEventListener('click', () => {
+      /* JSON download of the patch loaded right now, built locally from
+         the live parameter values and pad designs */
+      const name = curPatchName();
+      const controls = {};
+      for (const id of CTRL_IDS) controls[id] = r4(paramValue(lastValues, id, DEF[id] || 0));
+      const pads = [];
+      for (let i = 0; i < 16; i++) {
+        const d = designFor(i);
+        if (!d) { pads.push({ kind: 0, freq: 0, p1: 0, p2: 0, pan: 0, gain: 1, ens: 0, name: padInstrumentName(i) }); continue; }
+        const e = { kind: d.kind, freq: r4(d.freq), p1: r4(d.p1), p2: r4(d.p2), pan: r4(d.pan), gain: r4(d.gain), ens: r4(d.ens || 0), name: padInstrumentName(i) };
+        if (d.geo) e.geo = { shape: d.geo.shape, material: d.geo.material, w: r4(d.geo.w), h: r4(d.geo.h), d: r4(d.geo.d), wall: r4(d.geo.wall), tension: r4(d.geo.tension), damping: r4(d.geo.damping), strike: r4(d.geo.strike), wires: r4(d.geo.wires || 0) };
+        if (d.cymg) e.cym = { profile: d.cymg.profile, material: d.cymg.material, diameter: r4(d.cymg.diameter), thickness: r4(d.cymg.thickness), bell: r4(d.cymg.bell), wash: r4(d.cymg.wash), strike: r4(d.cymg.strike) };
+        pads.push(e);
+      }
+      let cat = factoryCategory(state.program);
+      if (patchFw.cur >= PROGRAMS.length) {
+        const u = patchFw.users.find((x) => x.index === patchFw.cur);
+        if (u && u.category >= 0) cat = u.category;
+      }
+      const obj = {
+        format: 'physical-drummer-preset', formatVersion: 1,
+        name, program: state.program, category: cat, controls,
+        master: r4(paramValue(lastValues, 'master', DEF.master)),
+        octave: paramValue(lastValues, 'octave', 0), pads
+      };
+      const fname = name.replace(/[\\/:*?"<>|]/g, '_') + '.json';
+      showExportFile(new TextEncoder().encode(JSON.stringify(obj, null, 2)), fname, true);
+      status('JSON READY — COPY IT FROM THE DIALOG');
+    });
+    $('#patch-import').addEventListener('click', () => {
+      const input = $('#patch-file');
+      if (input) input.click();
+    });
+    const fileInput = $('#patch-file');
+    if (fileInput) fileInput.addEventListener('change', async () => {
+      const file = fileInput.files && fileInput.files[0];
+      fileInput.value = '';
+      if (!file) return;
+      try {
+        const buf = new Uint8Array(await file.arrayBuffer());
+        let first = 0;
+        while (first < buf.length && (buf[first] === 32 || buf[first] === 9 || buf[first] === 10 || buf[first] === 13)) first++;
+        if (buf[first] === 123) { importPresetJson(new TextDecoder().decode(buf)); return; }   /* '{' → JSON preset */
+        if (buf.length < 16 || buf.length > 2048) { status('NOT A PHYSICAL DRUMMER PATCH FILE'); return; }
+        if (!sendFw([0x73, buf.length & 255, (buf.length >> 8) & 255])) {
+          status('NO PATCH DATA CHANNEL ON THIS HOST - DROP THE FILE ONTO THE WINDOW INSTEAD');
+          return;
+        }
+        for (let off = 0; off < buf.length; off += 512) {
+          if (!sendFw([0x74, ...buf.subarray(off, Math.min(off + 512, buf.length))])) {
+            status('IMPORT UPLOAD STOPPED - USE DROP INSTEAD');
+            return;
+          }
+        }
+        status('IMPORTING ' + file.name.toUpperCase() + '…');
+      } catch (e) {
+        status('IMPORT FAILED - DROP THE FILE ONTO THE WINDOW INSTEAD');
+      }
+    });
+    renderPatches();
+  }
+
+  async function boot() {
+    buildPrograms();
+    buildSliders();
+    loadDesigns();
+    bindDesigner();
+    bindPhysical();
+    setProgram(0, false);
+    try { await vibe.ready; } catch (e) { status('EDITOR BRIDGE UNAVAILABLE'); return; }
+    ready = true;
+    vibe.onValues(applyValues);
+    bindPatches();
+    /* firmware -> page bytes: accept either registration style */
+    const prevOnData = vibe.onData;
+    try { vibe.onData = onFwData; } catch (e) { /* read-only bridge object */ }
+    try {
+      if (typeof prevOnData === 'function' && prevOnData !== onFwData) prevOnData(onFwData);
+    } catch (e) { /* assignment above already took */ }
+    sendFw([0x60]);
+    syncAllDesigns();
+    status('SYNC');
+    const hasNote = typeof vibe.noteOn === 'function' || typeof vibe.note === 'function';
+    $('#note-api').textContent = hasNote ? 'note input: bridge' : 'note input: not exposed by this host (play from pads / MIDI)';
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>
