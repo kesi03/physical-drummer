@@ -248,14 +248,18 @@ static int ed_import_total, ed_import_got;
 static volatile int meter_x1000, voices_x1;
 static volatile int demo_cmd, demo_playing;
 static volatile int g_pad_hit[16];
-static int g_pad_flash[16];              /* MIDI-activity LED flash (draws remaining) */
+static volatile int g_pad_flash[16];     /* MIDI-activity LED flash (draws remaining) */
 
 /* Incoming-note activity for the Editor: which pad (if any) a note plays,
-   queued from the event flow and posted from vibe_on_draw. */
+   queued from the event flow and posted from vibe_on_draw. The demo and
+   audition hits are sounded in the audio flow, so they use their own
+   single-writer (audio) queue drained by the draw flow. */
 typedef struct { int8_t pad; int16_t note; uint8_t vel; } MidiFlash;
 #define MFQ 64
 static MidiFlash g_midi_q[MFQ];
-static int g_midi_qw, g_midi_qr;
+static int g_midi_qw, g_midi_qr;         /* control flow only */
+static MidiFlash g_demo_q[MFQ];
+static volatile uint32_t g_demo_qw, g_demo_qr;   /* audio writer, draw reader */
 static int status_pending;
 static char status[192];
 static char action_msg[24];
@@ -1498,6 +1502,8 @@ static int demo_note(int note)
     }
 }
 
+static void demo_activity(int note, int vel);   /* defined with midi_activity below */
+
 static void run_demo(int frames)
 {
     int cmd = __atomic_exchange_n(&demo_cmd, 0, __ATOMIC_ACQ_REL);
@@ -1527,6 +1533,7 @@ static void run_demo(int frames)
         if (n < 0) n = 0;
         if (n > 127) n = 127;
         physical_drummer_note_on(n, s->vel);
+        demo_activity(n, s->vel);   /* light the device + Editor pad, like MIDI */
         if (demo_rel_n < (int)(sizeof DEMO_REL / sizeof DEMO_REL[0])) {
             DEMO_REL[demo_rel_n].note = n;
             DEMO_REL[demo_rel_n].at = demo_phase + 0.35f;
@@ -1565,6 +1572,7 @@ static void run_audition(void)
         if (audition_note >= 0) physical_drummer_note_off(audition_note);
         audition_note = req - 1;
         physical_drummer_note_on(audition_note, 104);
+        demo_activity(audition_note, 104);
         audition_until = AUDIO_TIME + 0.55f;
     }
     if (audition_note >= 0 && AUDIO_TIME >= audition_until) {
@@ -1633,12 +1641,31 @@ static void midi_activity(int note, int vel)
     int pad;
     if (vel <= 0 || note < 0 || note > 127) return;
     pad = midi_flash_pad(note);
-    if (pad >= 0) g_pad_flash[pad] = 10;
+    if (pad >= 0) aset(&g_pad_flash[pad], 10);
     if (g_midi_qw - g_midi_qr >= MFQ) return;
     g_midi_q[g_midi_qw & (MFQ - 1)].pad = (int8_t)pad;
     g_midi_q[g_midi_qw & (MFQ - 1)].note = (int16_t)note;
     g_midi_q[g_midi_qw & (MFQ - 1)].vel = (uint8_t)(vel > 127 ? 127 : vel);
     g_midi_qw++;
+}
+
+/* Same activity for hits sounded in the audio flow (demo groove,
+   preset audition): flash the device LED atomically and queue for the
+   draw flow to post to the Editor (vibe_editor_post is not audio-safe). */
+static void demo_activity(int note, int vel)
+{
+    int pad;
+    uint32_t w, r;
+    if (vel <= 0 || note < 0 || note > 127) return;
+    pad = midi_flash_pad(note);
+    if (pad >= 0) aset(&g_pad_flash[pad], 10);
+    w = __atomic_load_n(&g_demo_qw, __ATOMIC_ACQUIRE);
+    r = __atomic_load_n(&g_demo_qr, __ATOMIC_ACQUIRE);
+    if (w - r >= MFQ) return;
+    g_demo_q[w & (MFQ - 1)].pad = (int8_t)pad;
+    g_demo_q[w & (MFQ - 1)].note = (int16_t)note;
+    g_demo_q[w & (MFQ - 1)].vel = (uint8_t)(vel > 127 ? 127 : vel);
+    __atomic_store_n(&g_demo_qw, w + 1, __ATOMIC_RELEASE);
 }
 
 static void pad_down(int pad, int velocity)
@@ -2183,6 +2210,15 @@ static const uint32_t TAB_COLOR[UI_N] = {
     C_GOLD, C_ICE, C_GREEN, 0xB79CF0u, 0xE8A13Au, 0xC9C0D4u, 0xFF9E64u
 };
 
+/* Each device pad flashes in its own colour (physical presses, incoming
+   MIDI, demo and auditions alike); idle pads stay dim gold/ice. */
+static const uint32_t PAD_FLASH_COLOR[16] = {
+    0xFF3B30u, 0xFF9500u, 0xFFCC02u, 0x7ED321u,
+    0x34C759u, 0x00C896u, 0x00C7BEu, 0x32ADE6u,
+    0x0A84FFu, 0x5E5CE6u, 0xBF5AF2u, 0xE93D82u,
+    0xFF375Fu, 0xFF6961u, 0xF5F5F7u, 0xFFD60Au
+};
+
 static void draw_bar(int x, int y, int w, int h, int id, uint32_t color)
 {
     float lo = PARAMS[id].min, hi = PARAMS[id].max;
@@ -2367,20 +2403,41 @@ void vibe_on_draw(uint16_t *fb)
         if (ui_page == UI_PADS) pad_edit_sync();
         last_ui_page = ui_page;
     }
-    if (g_midi_qr < g_midi_qw) {
+    {
         /* "physical-drummer-midi|<pad>|<note>|<vel>" - one per draw, so the
-           Editor flashes the matching pad/key/GM cell for incoming MIDI. */
+           Editor flashes the matching pad/key/GM cell for incoming MIDI
+           and for demo/audition hits sounded in the audio flow. */
         static char midimsg[48];
-        const MidiFlash *mf = &g_midi_q[g_midi_qr & (MFQ - 1)];
-        int n = 0;
-        midimsg[0] = 0;
-        append_text(midimsg, &n, "physical-drummer-midi|");
-        append_number(midimsg, &n, mf->pad);
-        append_text(midimsg, &n, "|");
-        append_number(midimsg, &n, mf->note);
-        append_text(midimsg, &n, "|");
-        append_number(midimsg, &n, mf->vel);
-        if (vibe_editor_post((const uint8_t *)midimsg, n) >= 0) g_midi_qr++;
+        int posted = 0;
+        if (g_midi_qr < g_midi_qw) {
+            const MidiFlash *mf = &g_midi_q[g_midi_qr & (MFQ - 1)];
+            int n = 0;
+            midimsg[0] = 0;
+            append_text(midimsg, &n, "physical-drummer-midi|");
+            append_number(midimsg, &n, mf->pad);
+            append_text(midimsg, &n, "|");
+            append_number(midimsg, &n, mf->note);
+            append_text(midimsg, &n, "|");
+            append_number(midimsg, &n, mf->vel);
+            if (vibe_editor_post((const uint8_t *)midimsg, n) >= 0) { g_midi_qr++; posted = 1; }
+        }
+        if (!posted) {
+            uint32_t qw = __atomic_load_n(&g_demo_qw, __ATOMIC_ACQUIRE);
+            if (g_demo_qr < qw) {
+                const MidiFlash *mf = &g_demo_q[g_demo_qr & (MFQ - 1)];
+                int n = 0;
+                VIBE_ACQUIRE();
+                midimsg[0] = 0;
+                append_text(midimsg, &n, "physical-drummer-midi|");
+                append_number(midimsg, &n, mf->pad);
+                append_text(midimsg, &n, "|");
+                append_number(midimsg, &n, mf->note);
+                append_text(midimsg, &n, "|");
+                append_number(midimsg, &n, mf->vel);
+                if (vibe_editor_post((const uint8_t *)midimsg, n) >= 0)
+                    __atomic_store_n(&g_demo_qr, g_demo_qr + 1, __ATOMIC_RELEASE);
+            }
+        }
     }
     if (status_pending) {
         int n = 0;
@@ -2648,9 +2705,13 @@ void vibe_on_draw(uint16_t *fb)
         : (patchCatCount > 1 && patchPos >= 0 ? (float)patchPos / (float)(patchCatCount - 1) : 0.0f), 0);
 
     for (i = 0; i < 16; i++) {
-        int hit = aget(&g_pad_hit[i]) || g_pad_flash[i] > 0;
-        vibe_led_pad(i, pd_is_pad_preset(slot) ? C_GOLD : C_ICE, hit ? 0.85f : 0.05f);
-        if (g_pad_flash[i] > 0) g_pad_flash[i]--;
+        int fl = aget(&g_pad_flash[i]);
+        int held = aget(&g_pad_hit[i]);
+        float lvl = held ? 0.9f : (fl > 0 ? 0.35f + 0.55f * ((float)fl / 10.0f) : 0.05f);
+        uint32_t col = lvl > 0.06f ? PAD_FLASH_COLOR[i]
+                                   : (pd_is_pad_preset(slot) ? C_GOLD : C_ICE);
+        vibe_led_pad(i, col, lvl);
+        if (fl > 0) aset(&g_pad_flash[i], fl - 1);
     }
     for (i = 0; i < 6; i++)
         vibe_led_button(VB_F1 + i, C_GOLD, i == 2 && playing ? 0.85f : 0.10f);

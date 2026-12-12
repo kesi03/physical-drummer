@@ -197,6 +197,15 @@ pump(10);
 check(posts.some((s) => s === 'physical-drummer-midi|1|38|102'),
   `MIDI note-on posts pad flash (got: ${posts.filter((x) => x.startsWith('physical-drummer-midi')).join('; ') || 'none'})`);
 
+// Demo groove hits flash like incoming MIDI (audio-flow queue -> Editor post).
+posts.length = 0;
+event(3, 2, 1, 0);   // VB_F3: demo on
+pump(120);
+check(posts.some((s) => s.startsWith('physical-drummer-midi|0|36|')),
+  `demo kick flashes pad 0 in the Editor (got: ${posts.filter((x) => x.startsWith('physical-drummer-midi')).slice(0, 3).join('; ') || 'none'})`);
+event(3, 2, 1, 0);   // VB_F3: demo off
+pump(20);
+
 // Save As with an explicit name + Percussion category: [0x63, 1, ...name]
 posts.length = 0;
 sendEditor([0x63, 1, ...Buffer.from('Cat Test')]);

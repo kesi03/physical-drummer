@@ -111,7 +111,8 @@ the FOCUS frame is drawn in the page colour.
 | **REC / STOP** | panic: stop the demo and silence all voices |
 
 The demo is a two-bar 120 BPM groove that loops until stopped. In a pitched program it
-is transposed onto that program's root note.
+is transposed onto that program's root note. Its hits light the device pads and the
+Editor pads/titles exactly like incoming MIDI (preset auditions do too).
 
 ## Patches (persistent)
 
@@ -347,7 +348,8 @@ Pad and GM tiles show the instrument images from the Physical Drummer tool
 (`editor/images/`, the tool's `assets/percussion` set): factory pads by
 program, GM-assigned pads by their GM instrument. Incoming MIDI lights the
 matching pad on the device and in the Editor (pad-layout notes, GM‑linked
-pads, and keyboard offsets), and the GM tile for that note.
+pads, and keyboard offsets), and the GM tile for that note; on the device each
+pad flashes in its own colour (fading as the flash decays).
 
 It loads `vibe-editor.js` like the other editor pages; copy that file from
 `examples/example-synth/editor/` if your build does not add it. Pad and key clicks use a
