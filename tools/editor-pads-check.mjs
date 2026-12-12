@@ -133,6 +133,40 @@ check(labelOf(pad1) === 'Ride bell', `pad 1 label shows its GM instrument (got '
 const pad2 = padEls.find((e) => e.dataset && e.dataset.pad === '2');
 check(labelOf(pad2) === 'Hat closed', `pad 2 label stays factory (got '${labelOf(pad2)}')`);
 
+// Pad images: every tile carries an existing image file.
+{
+  const fs = await import('fs');
+  const imgOf = (p) => (p.children.find((c) => c.tagName === 'IMG') || {}).src || '';
+  check(imgOf(pad0) === 'images/kit-01-kick.png', `pad 0 image is the kick tile (got '${imgOf(pad0)}')`);
+  check(imgOf(pad1) === 'images/gm-53-ride-bell.png', `GM-assigned pad uses the GM image (got '${imgOf(pad1)}')`);
+  const padImgs = padEls.map(imgOf);
+  check(padImgs.every((src) => src && fs.existsSync('firmware/physical-drummer/editor/' + src)),
+    'all 16 pad image files exist in editor/images');
+}
+
+// GM tab: pad tiles, 16 per page with a pager.
+{
+  const gmBox = bySelector.get('#gm');
+  check(gmBox.children.length === 16 && gmBox.children[0].dataset.gm === '35', 'GM page 1 shows notes 35-50 as pad tiles');
+  const nextBtn = bySelector.get('#gm-next');
+  nextBtn._on.click();
+  check(gmBox.children.length === 16 && gmBox.children[0].dataset.gm === '51', 'pager Next goes to notes 51-66');
+  check(bySelector.get('#gm-page-label').textContent === 'Page 2 / 3', 'pager label shows Page 2 / 3');
+  bySelector.get('#gm-prev')._on.click();
+  check(gmBox.children[0].dataset.gm === '35', 'pager Prev returns to notes 35-50');
+}
+
+// Incoming MIDI flash: pad tile + GM tile light up.
+{
+  vibe.onData(enc.encode('physical-drummer-midi|1|38|100'));
+  const gridNow = bySelector.get('#play').children[0];
+  const p1 = gridNow.children.find((e) => e.dataset && e.dataset.pad === '1');
+  check(!!p1 && p1.classList.contains('hit'), 'MIDI note-on flashes the matching pad tile');
+  const gmNow = bySelector.get('#gm');
+  const g38 = gmNow.children.find((e) => e.dataset && e.dataset.gm === '38');
+  check(!!g38 && g38.classList.contains('hit'), 'MIDI note-on flashes the GM tile for that note');
+}
+
 // A following factory load (cur=0, no designs) must clear the copy's marks.
 vibe.onData(enc.encode('physical-drummer-pads|cur=0|pads=' + Array(16).fill(zero).join(';')));
 await tick();

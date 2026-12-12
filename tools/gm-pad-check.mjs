@@ -190,6 +190,13 @@ pump(4);
     `device PADS edit committed on leave + saved (slot0 kind ${pd5 ? pd5[132] : '?'})`);
 }
 
+// Incoming MIDI note-on: firmware posts the activity for pad/GM flashing.
+posts.length = 0;
+event(9, 38, 1, 0.8);
+pump(10);
+check(posts.some((s) => s === 'physical-drummer-midi|1|38|102'),
+  `MIDI note-on posts pad flash (got: ${posts.filter((x) => x.startsWith('physical-drummer-midi')).join('; ') || 'none'})`);
+
 // Save As with an explicit name + Percussion category: [0x63, 1, ...name]
 posts.length = 0;
 sendEditor([0x63, 1, ...Buffer.from('Cat Test')]);

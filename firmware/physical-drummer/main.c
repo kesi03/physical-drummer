@@ -248,6 +248,14 @@ static int ed_import_total, ed_import_got;
 static volatile int meter_x1000, voices_x1;
 static volatile int demo_cmd, demo_playing;
 static volatile int g_pad_hit[16];
+static int g_pad_flash[16];              /* MIDI-activity LED flash (draws remaining) */
+
+/* Incoming-note activity for the Editor: which pad (if any) a note plays,
+   queued from the event flow and posted from vibe_on_draw. */
+typedef struct { int8_t pad; int16_t note; uint8_t vel; } MidiFlash;
+#define MFQ 64
+static MidiFlash g_midi_q[MFQ];
+static int g_midi_qw, g_midi_qr;
 static int status_pending;
 static char status[192];
 static char action_msg[24];
@@ -1593,6 +1601,46 @@ static void fill_controls(void)
 /* ---- events ------------------------------------------------------------- */
 static int g_pad_note[16];
 
+/* Which pad a sounding note belongs to (for MIDI-activity lighting):
+   the pad-layout notes 84-99, a designed pad answering this GM note,
+   the kit pad standing for this GM note (GM_LINK), or - on keyboard
+   programs - the pad at this offset from the root note. -1 = none. */
+static int midi_flash_pad(int note)
+{
+    int prog = program_slot();
+    if (!pd_is_pad_preset(prog)) {
+        int rel = note - pd_root_note(prog);
+        return (rel >= 0 && rel < 16) ? rel : -1;
+    }
+    if (note >= PD_PAD_NOTE_BASE && note < PD_PAD_NOTE_BASE + 16)
+        return note - PD_PAD_NOTE_BASE;
+    {
+        int p = -1;
+        (void)instrument_for(prog, note, &p);
+        if (p >= 0) return p;
+    }
+    if (note >= 35 && note <= 81) {
+        const uint8_t (*lk)[2] = GM_LINK[gm_link_table(prog)];
+        int i;
+        for (i = 0; i < 16; i++)
+            if (lk[i][0] == note || lk[i][1] == note) return i;
+    }
+    return -1;
+}
+
+static void midi_activity(int note, int vel)
+{
+    int pad;
+    if (vel <= 0 || note < 0 || note > 127) return;
+    pad = midi_flash_pad(note);
+    if (pad >= 0) g_pad_flash[pad] = 10;
+    if (g_midi_qw - g_midi_qr >= MFQ) return;
+    g_midi_q[g_midi_qw & (MFQ - 1)].pad = (int8_t)pad;
+    g_midi_q[g_midi_qw & (MFQ - 1)].note = (int16_t)note;
+    g_midi_q[g_midi_qw & (MFQ - 1)].vel = (uint8_t)(vel > 127 ? 127 : vel);
+    g_midi_qw++;
+}
+
 static void pad_down(int pad, int velocity)
 {
     int prog = program_slot();
@@ -1611,6 +1659,7 @@ static void pad_down(int pad, int velocity)
     note = pd_is_pad_preset(prog) ? pd_pad_note(prog, pad) : pd_root_note(prog) + pad;
     g_pad_note[pad] = note;
     q_push(note, v);
+    midi_activity(note, v);   /* light the Editor pad too */
     aset(&g_pad_hit[pad], 1);
 }
 
@@ -1917,6 +1966,7 @@ void vibe_on_event(const vibe_event *e)
         if (v < 1) v = 100;
         if (v > 127) v = 127;
         q_push((int)e->id, e->down ? v : 0);
+        if (e->down) midi_activity((int)e->id, v);   /* device + Editor pad flash */
         return;
     }
 
@@ -1943,6 +1993,7 @@ void vibe_on_event(const vibe_event *e)
             if (v > 127) v = 127;
             keyNote[key] = (pd_is_keyboard_preset(prog) ? pd_root_note(prog) : 36) + key;
             q_push(keyNote[key], v);
+            midi_activity(keyNote[key], v);
         } else
             q_push(keyNote[key], 0);
         return;
@@ -2008,8 +2059,8 @@ void vibe_on_event(const vibe_event *e)
         case 900: toggle_demo(); break;
         case 901: stop_demo(); q_push(0, -1); action_set("PANIC"); break;
         case 902: patch_save_current(0); break;
-        case 903: step_program(-1); break;
-        case 904: step_program(1); break;
+        case 903: prev_next(-1); break;
+        case 904: prev_next(1); break;
         case 905: patch_duplicate_index(patch_current_index()); break;
         case 906: patch_delete_index(patch_current_index()); break;
         case 907: patch_export_index(patch_current_index(), 1); break;
@@ -2316,6 +2367,21 @@ void vibe_on_draw(uint16_t *fb)
         if (ui_page == UI_PADS) pad_edit_sync();
         last_ui_page = ui_page;
     }
+    if (g_midi_qr < g_midi_qw) {
+        /* "physical-drummer-midi|<pad>|<note>|<vel>" - one per draw, so the
+           Editor flashes the matching pad/key/GM cell for incoming MIDI. */
+        static char midimsg[48];
+        const MidiFlash *mf = &g_midi_q[g_midi_qr & (MFQ - 1)];
+        int n = 0;
+        midimsg[0] = 0;
+        append_text(midimsg, &n, "physical-drummer-midi|");
+        append_number(midimsg, &n, mf->pad);
+        append_text(midimsg, &n, "|");
+        append_number(midimsg, &n, mf->note);
+        append_text(midimsg, &n, "|");
+        append_number(midimsg, &n, mf->vel);
+        if (vibe_editor_post((const uint8_t *)midimsg, n) >= 0) g_midi_qr++;
+    }
     if (status_pending) {
         int n = 0;
         status[0] = 0;
@@ -2582,13 +2648,9 @@ void vibe_on_draw(uint16_t *fb)
         : (patchCatCount > 1 && patchPos >= 0 ? (float)patchPos / (float)(patchCatCount - 1) : 0.0f), 0);
 
     for (i = 0; i < 16; i++) {
-        if (ui_page == UI_PRESETS) {
-            int hit = aget(&g_pad_hit[i]);
-            vibe_led_pad(i, pd_is_pad_preset(slot) ? C_GOLD : C_ICE, hit ? 0.85f : 0.05f);
-        } else {
-            int hit = aget(&g_pad_hit[i]);
-            vibe_led_pad(i, pd_is_pad_preset(slot) ? C_GOLD : C_ICE, hit ? 0.85f : 0.05f);
-        }
+        int hit = aget(&g_pad_hit[i]) || g_pad_flash[i] > 0;
+        vibe_led_pad(i, pd_is_pad_preset(slot) ? C_GOLD : C_ICE, hit ? 0.85f : 0.05f);
+        if (g_pad_flash[i] > 0) g_pad_flash[i]--;
     }
     for (i = 0; i < 6; i++)
         vibe_led_button(VB_F1 + i, C_GOLD, i == 2 && playing ? 0.85f : 0.10f);

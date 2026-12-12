@@ -84,33 +84,43 @@
   .sl .bar { height: 4px; margin-top: 6px; border-radius: 2px; background: #333; overflow: hidden; }
   .sl .bar i { display: block; height: 100%; width: 0; background: var(--c); }
 
-  /* pads */
+  /* pads (tool-style tiles: name, instrument image, note) */
   .pads { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
   .pad {
-    min-height: 78px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-    border-radius: 14px; background: linear-gradient(160deg, #2a2a2a, #1c1c1c); border: 1px solid #444;
-    user-select: none; touch-action: none; text-align: center; padding: 6px;
+    min-height: 118px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+    border-radius: 14px; background: linear-gradient(160deg, #363d47, #22262e); border: 1px solid #444;
+    box-shadow: inset 0 2px 0 rgba(255,255,255,.18), inset 0 -3px 0 rgba(0,0,0,.35), 0 3px 0 rgba(0,0,0,.45);
+    user-select: none; touch-action: none; text-align: center; padding: 8px 6px 6px;
   }
   .pad b { font-size: 13px; }
-  .pad small { font: 700 10px/1 ui-monospace, Consolas, monospace; color: var(--dim); }
+  .pad img { width: 56px; height: 56px; object-fit: contain; pointer-events: none; }
+  .pad small { font: 700 10px/1 ui-monospace, Consolas, monospace; color: var(--dim); margin-top: auto; }
   .pad.hit { background: linear-gradient(160deg, var(--kit), #b5561a); color: #1a0c02; transform: translateY(2px); }
   .pad.hit small { color: #3b1d08; }
 
-  /* GM map */
-  .gm { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+  /* GM map: pad-style tiles, 16 per page (pager below) */
+  .gm { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
   .gmk {
-    display: flex; gap: 8px; align-items: baseline; text-align: left; padding: 6px 9px; border-radius: 9px;
-    background: var(--panel2); border: 1px solid var(--edge); user-select: none; touch-action: none; cursor: pointer;
+    min-height: 118px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 8px 6px 6px; border-radius: 14px; text-align: center;
+    background: linear-gradient(160deg, #363d47, #22262e); border: 1px solid var(--edge);
+    box-shadow: inset 0 2px 0 rgba(255,255,255,.18), inset 0 -3px 0 rgba(0,0,0,.35), 0 3px 0 rgba(0,0,0,.45);
+    user-select: none; touch-action: none; cursor: pointer;
   }
-  .gmk b { font: 700 11px ui-monospace, Consolas, monospace; color: var(--kit); min-width: 22px; }
-  .gmk span { font-size: 12px; }
-  .gmk.alt span { color: var(--body); }
+  .gmk b { font-size: 13px; }
+  .gmk img { width: 64px; height: 64px; object-fit: contain; pointer-events: none; }
+  .gmk small { font: 700 10px/1 ui-monospace, Consolas, monospace; color: var(--dim); margin-top: auto; }
+  .gmk.alt b { color: var(--body); }
   .gmk.off { opacity: .4; cursor: default; }
-  .gmk.ed { border-color: var(--body); box-shadow: inset 0 0 0 1px var(--body); }
+  .gmk.ed { border-color: var(--body); box-shadow: inset 0 0 0 1px var(--body), 0 3px 0 rgba(0,0,0,.45); }
   .gmk.ed b { color: var(--body); }
-  .gmk.hit { background: var(--kit); border-color: var(--kit); }
-  .gmk.hit b, .gmk.hit span { color: #1a0c02; }
+  .gmk.hit { background: linear-gradient(160deg, var(--kit), #b5561a); border-color: var(--kit); }
+  .gmk.hit b, .gmk.hit small { color: #1a0c02; }
+  .pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 12px; }
+  .pager .page-label { font: 700 12px ui-monospace, Consolas, monospace; color: var(--dim); min-width: 90px; text-align: center; }
+  .pager button:disabled { opacity: .35; cursor: default; }
   .legend { margin: 10px 0 0; font-size: 12px; color: var(--dim); }
+  @media (max-width: 620px) { .gm, .pads { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
   /* keyboard */
   .keys { position: relative; height: 150px; display: flex; user-select: none; touch-action: none; }
@@ -286,6 +296,11 @@
     <h2><b>GM</b> <span>General MIDI drum map</span></h2>
     <p class="hint">incoming MIDI notes 35–81 play these · click to audition</p>
     <div class="gm" id="gm"></div>
+    <div class="pager">
+      <button id="gm-prev">&lt; Prev</button>
+      <span class="page-label" id="gm-page-label">Page 1 / 3</span>
+      <button id="gm-next">Next &gt;</button>
+    </div>
     <p class="legend" id="gm-legend"></p>
   </section>
 
@@ -725,12 +740,40 @@
   /* ---- playing surface ------------------------------------------------- */
 
   const held = new Map();     // pointerId -> note
+  const padNodes = {};        // pad index -> tile element (for MIDI flash)
+  const gmNodes = {};         // GM note -> tile element (current page)
+  const keyNodesByNote = {};  // MIDI note -> keyboard key element
+
+  /* Timed flash for incoming MIDI (the tool flashes ~12 ticks): the tile
+     lights, then fades back unless it is being held right now. */
+  function flashNode(node, ms) {
+    if (!node || !node.classList) return;
+    node.classList.add('hit');
+    if (node._held) return;
+    clearTimeout(node._flashTimer);
+    node._flashTimer = setTimeout(() => node.classList.remove('hit'), ms || 240);
+  }
+  function flashPad(pad, note) {
+    if (pad >= 0 && padNodes[pad]) flashNode(padNodes[pad]);
+    if (note >= 35 && note <= 81) {
+      if (editorTab.name === 'gm') {
+        const pg = Math.floor((note - 35) / 16);
+        if (pg !== gmPage) { gmPage = pg; buildGm(); }
+      }
+      if (gmNodes[note]) flashNode(gmNodes[note]);
+    }
+    if (!IS_PAD(state.program) && keyNodesByNote[note]) flashNode(keyNodesByNote[note]);
+  }
 
   function press(node, note, vel) {
+    node._held = true;
+    clearTimeout(node._flashTimer);
     node.classList.add('hit');
     if (!sendNote(note, vel, true)) status('NO NOTE CALL ON THIS HOST · USE THE PADS / MIDI');
   }
   function release(node, note) {
+    node._held = false;
+    clearTimeout(node._flashTimer);
     node.classList.remove('hit');
     sendNote(note, 0, false);
   }
@@ -756,11 +799,73 @@
   const KEYMAP_PIANO = 'awsedftgyhujkolp;';   // C C# D D# E F F# G G# A A# B C C# D D# E
   const nodesByKey = {};
 
+  /* Instrument images (assets/percussion/*.png from physical-drummer-tool,
+     copied into editor/images/): kit/latin/wood/salsa/metal/orch/folk pad
+     tiles and gm-xx tiles. Filenames slugify from the display names. */
+  function slugifyName(s) {
+    return String(s || '').toLowerCase()
+      .replace(/á/g, 'a').replace(/ó/g, 'o').replace(/['’]/g, '')
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  }
+  const PAD_IMG_PREFIX = { 0: 'kit', 1: 'kit', 2: 'kit', 3: 'latin', 4: 'wood', 5: 'metal', 6: 'salsa', 7: 'orch', 16: 'folk' };
+  function factoryPadImage(prog, pad) {
+    const pre = PAD_IMG_PREFIX[prog] || 'kit';
+    return 'images/' + pre + '-' + String(pad + 1).padStart(2, '0') + '-' + slugifyName(padNames(prog)[pad]) + '.png';
+  }
+  const GM_IMG_FILE = {
+    35: 'gm-35-bd-2.png', 36: 'gm-36-bd-1.png', 40: 'gm-40-e-snare.png',
+    42: 'gm-42-hh-closed.png', 44: 'gm-44-hh-pedal.png', 46: 'gm-46-hh-open.png'
+  };
+  function gmImage(note) {
+    return 'images/' + (GM_IMG_FILE[note] || ('gm-' + note + '-' + slugifyName(GM_NAMES[note] || '') + '.png'));
+  }
+  function imageForInstrumentName(nm) {
+    const s = String(nm || '').toLowerCase();
+    for (let n = 35; n <= 81; n++) if ((GM_NAMES[n] || '').toLowerCase() === s) return gmImage(n);
+    for (const prog of [0, 1, 2, 3, 4, 5, 6, 7, 16])
+      for (let i = 0; i < 16; i++) if (padNames(prog)[i].toLowerCase() === s) return factoryPadImage(prog, i);
+    return null;
+  }
+  /* Image for a pad: its GM instrument when it matches one, else an exact
+     factory-kit sound match, else its physical preset's picture, else the
+     factory pad's own image. */
+  function padImageFor(pad) {
+    const d = designFor(pad);
+    if (d) {
+      const gm = gmMatchForDesign(d);
+      if (gm) return gmImage(gm);
+      for (const prog of [0, 1, 2, 3, 4, 5, 6, 7, 16]) {
+        const fac = FACTORY[prog] || [];
+        for (let i = 0; i < 16; i++) {
+          const a = fac[i];
+          if (!a) continue;
+          if (designMatches({ kind: a[0], freq: a[1], p1: a[2], p2: a[3], pan: a[4], gain: 1 }, d))
+            return factoryPadImage(prog, i);
+        }
+      }
+      if (d.phys) {
+        const byName = imageForInstrumentName(physName(d.phys));
+        if (byName) return byName;
+      }
+    }
+    return factoryPadImage(state.program, pad);
+  }
+  function padImgEl(src) {
+    const img = el('img');
+    img.src = src;
+    img.alt = '';
+    img.loading = 'lazy';
+    img.draggable = false;
+    return img;
+  }
+
   function buildPlay() {
     const p = state.program;
     const box = $('#play');
     box.textContent = '';
     for (const k of Object.keys(nodesByKey)) delete nodesByKey[k];
+    for (const k of Object.keys(padNodes)) delete padNodes[k];
+    for (const k of Object.keys(keyNodesByNote)) delete keyNodesByNote[k];
 
     if (IS_PAD(p)) {
       $('#play-title').textContent = 'Pads · ' + curPatchName();
@@ -771,10 +876,12 @@
       const order = [12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3];
       for (const i of order) {
         const pad = el('div', 'pad');
-        pad.append(el('b', null, padInstrumentName(i)), el('small', null, 'NOTE ' + notes[i] + ' · ' + KEYMAP_PADS[i].toUpperCase()));
+        pad.append(el('b', null, padInstrumentName(i)), padImgEl(padImageFor(i)),
+                   el('small', null, 'NOTE ' + notes[i] + ' · ' + KEYMAP_PADS[i].toUpperCase()));
         const down = () => { selectPad(i); };
         bindHold(pad, notes[i], 100, down);
         nodesByKey[KEYMAP_PADS[i]] = { node: pad, note: notes[i], down };
+        padNodes[i] = pad;
         pad.dataset.pad = String(i);
         if (designFor(i)) pad.classList.add('edited');
         if (state.sel === i) pad.classList.add('sel');
@@ -800,6 +907,7 @@
         if (isBlack) key.style.left = (wi * wPct - 1.6).toFixed(2) + '%';
         else { if (k % 12 === 0) key.textContent = 'C' + (Math.floor(note / 12) - 1); wi++; }
         bindHold(key, note, 100);
+        keyNodesByNote[note] = key;
         if (k < KEYMAP_PIANO.length) nodesByKey[KEYMAP_PIANO[k]] = { node: key, note };
         keys.appendChild(key);
       }
@@ -815,26 +923,41 @@
     return false;
   }
 
+  /* GM instruments as pad tiles, 16 per page (3 pages), like the tool. */
+  const GM_PAGE_SIZE = 16, GM_PAGES = 3;
+  let gmPage = 0;
+
   function buildGm() {
     const p = state.program;
     if (!IS_PAD(p)) { refreshTabVisibility(); return; }
+    if (gmPage < 0) gmPage = 0;
+    if (gmPage > GM_PAGES - 1) gmPage = GM_PAGES - 1;
     const box = $('#gm');
     box.textContent = '';
-    for (let n = 35; n <= 81; n++) {
+    for (const k of Object.keys(gmNodes)) delete gmNodes[k];
+    const start = 35 + gmPage * GM_PAGE_SIZE;
+    const end = Math.min(81, start + GM_PAGE_SIZE - 1);
+    for (let n = start; n <= end; n++) {
       const alt = (p === 4 && WOOD_GM[n]) || (p === 6 && SALSA_GM[n]) || (p === 16 && FOLK_GM[n]);
       const name = alt || GM_NAMES[n];
       const k = el('div', 'gmk' + (alt ? ' alt' : '') + (name ? '' : ' off') + (gmEdited(n) ? ' ed' : ''));
-      k.append(el('b', null, String(n)), el('span', null, name || 'no voice'));
+      k.append(el('b', null, name || 'no voice'), padImgEl(gmImage(n)), el('small', null, 'NOTE ' + n));
+      k.dataset.gm = String(n);
+      gmNodes[n] = k;
       if (name) bindHold(k, n, 100);
       box.appendChild(k);
     }
+    const prev = $('#gm-prev'), next = $('#gm-next'), label = $('#gm-page-label');
+    if (prev) prev.disabled = gmPage <= 0;
+    if (next) next.disabled = gmPage >= GM_PAGES - 1;
+    if (label) label.textContent = 'Page ' + (gmPage + 1) + ' / ' + GM_PAGES;
     $('#gm-legend').textContent = p === 4
-      ? 'Green names are Wood Perc voices that replace the drum sounds; the rest sound as in General MIDI. The pad grid above is notes 84–99.'
+      ? 'Green names are Wood Perc voices that replace the drum sounds; the rest sound as in General MIDI. The Pads tab grid is notes 84–99.'
       : p === 6
-      ? 'Green names are Salsa voices that replace drum-kit sounds (cascara, timbale rim shots, bongo bell, campana); the rest are General MIDI. The pad grid above is notes 84–99.'
+      ? 'Green names are Salsa voices that replace drum-kit sounds (cascara, timbale rim shots, bongo bell, campana); the rest are General MIDI. The Pads tab grid is notes 84–99.'
       : p === 16
-      ? 'Green names are Folk voices that replace the drum-kit sounds with bodhrán, bones, spoons, tabor, cajón and the rest; the pad grid above is notes 84–99.'
-      : 'Every note from 35 to 81 has a voice. The pad grid above is notes 84–99 and is the same on the device pads. A green outline means you have designed the pad that plays this note.';
+      ? 'Green names are Folk voices that replace the drum-kit sounds with bodhrán, bones, spoons, tabor, cajón and the rest; the Pads tab grid is notes 84–99.'
+      : 'Every note from 35 to 81 has a voice. The Pads tab grid is notes 84–99 and is the same on the device pads. A green outline means you have designed the pad that plays this note.';
     refreshTabVisibility();
   }
 
@@ -2339,6 +2462,13 @@
       }
       return;
     }
+    if (s.startsWith('physical-drummer-midi|')) {
+      /* incoming MIDI note-on from the firmware: flash the pad it plays
+         (and the GM tile / keyboard key for that note) */
+      const p = s.split('|');
+      flashPad(parseInt(p[1], 10), parseInt(p[2], 10));
+      return;
+    }
     if (s.startsWith('physical-drummer-export|')) {
       status(s.endsWith('|ok')
         ? 'EXPORTED TO MEDIA FOLDER'
@@ -2470,6 +2600,16 @@
 
   function bindPatches() {
     bindExportDialog();
+    const gmPrev = $('#gm-prev'), gmNext = $('#gm-next');
+    if (gmPrev) gmPrev.addEventListener('click', () => { if (gmPage > 0) { gmPage--; buildGm(); } });
+    if (gmNext) gmNext.addEventListener('click', () => { if (gmPage < GM_PAGES - 1) { gmPage++; buildGm(); } });
+    const gmPanel = $('#gm-panel');
+    if (gmPanel) gmPanel.addEventListener('wheel', (ev) => {
+      if (editorTab.name !== 'gm' || !IS_PAD(state.program)) return;
+      const np = clamp(gmPage + (ev.deltaY > 0 ? 1 : -1), 0, GM_PAGES - 1);
+      if (np !== gmPage) { gmPage = np; buildGm(); }
+      if (ev.preventDefault) ev.preventDefault();
+    });
     $('#patch-save').addEventListener('click', () => {
       if (sendFw([0x62])) status('PATCH SAVE REQUESTED');
       else status('NO PATCH DATA CHANNEL ON THIS HOST - USE SAVE ON THE DEVICE');

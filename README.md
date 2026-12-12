@@ -338,9 +338,16 @@ three categories, plus the patch library: current patch, SAVE / SAVE AS, and
 per-patch LOAD / RENAME / DUPLICATE / DELETE / EXPORT JSON for your user
 patches), **Pads** (a 16-pad grid or a 25-key keyboard that follows the
 program, with the pad designers and instrument picker), **GM** (the General
-MIDI drum map; pad programs only), and **Effects** (the Voice / Body / Space /
-Keys & output sliders, PROGRAM DEFAULTS from the `PD_DEFAULTS` table, and a
-tone preview drawn from the modal tables). Computer keys play the pads and keys.
+MIDI drum map as pad tiles, 16 per page with a Prev/Next pager; pad programs
+only), and **Effects** (the Voice / Body / Space / Keys & output sliders,
+PROGRAM DEFAULTS from the `PD_DEFAULTS` table, and a tone preview drawn from
+the modal tables). Computer keys play the pads and keys.
+
+Pad and GM tiles show the instrument images from the Physical Drummer tool
+(`editor/images/`, the tool's `assets/percussion` set): factory pads by
+program, GM-assigned pads by their GM instrument. Incoming MIDI lights the
+matching pad on the device and in the Editor (pad-layout notes, GM‑linked
+pads, and keyboard offsets), and the GM tile for that note.
 
 It loads `vibe-editor.js` like the other editor pages; copy that file from
 `examples/example-synth/editor/` if your build does not add it. Pad and key clicks use a
