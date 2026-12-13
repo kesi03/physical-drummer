@@ -53,10 +53,13 @@ static void reverb_init(PDReverb *rv, float sr)
     rv->damp = 0.3f;
 }
 
-/* space 0..1 = room size */
+/* space 0..1 = room size. Feedback stays moderate: at very high
+   feedback the combs ring at their own spacings and colour sustained
+   pitched tones (a handpan note can lose its fundamental to the
+   octave partial, or sound pulled toward a comb resonance). */
 static void reverb_set_space(PDReverb *rv, float space)
 {
-    rv->fb = 0.70f + 0.26f * pd_clampf(space, 0.0f, 1.0f);
+    rv->fb = 0.55f + 0.25f * pd_clampf(space, 0.0f, 1.0f);
 }
 
 static void reverb_process(PDReverb *rv, float in, float *outL, float *outR)

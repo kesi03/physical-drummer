@@ -113,7 +113,7 @@ typedef struct { int n; float ratio[6]; float amp[6]; float t60[6]; } ModalPrese
 static const ModalPreset MODAL_PRESETS[MP_COUNT] =
 {
     /* steel drum   */ { 5, {1, 2, 3, 4.25f, 5.4f, 0},   {1, .6f, .3f, .25f, .15f, 0}, {2.6f, 1.8f, 1.2f, .9f, .6f, 0} },
-    /* handpan      */ { 4, {1, 2, 3, 4, 0, 0},          {1, .6f, .25f, .12f, 0, 0},    {4.0f, 3.0f, 2.2f, 1.5f, 0, 0} },
+    /* handpan      */ { 4, {1, 2, 3, 4, 0, 0},          {1, .30f, .16f, .07f, 0, 0},   {4.0f, 2.6f, 1.9f, 1.3f, 0, 0} },
     /* tongue drum  */ { 4, {1, 2.02f, 3.1f, 4.2f, 0, 0},{1, .4f, .2f, .1f, 0, 0},      {1.6f, .9f, .5f, .3f, 0, 0} },
     /* marimba      */ { 3, {1, 4, 9.9f, 0, 0, 0},       {1, .5f, .2f, 0, 0, 0},        {1.2f, .35f, .12f, 0, 0, 0} },
     /* vibraphone   */ { 3, {1, 4, 10, 0, 0, 0},         {1, .35f, .12f, 0, 0, 0},      {5.0f, 2.0f, .8f, 0, 0, 0} },
